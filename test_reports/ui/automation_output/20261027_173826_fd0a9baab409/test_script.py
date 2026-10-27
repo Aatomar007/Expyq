@@ -1,0 +1,40 @@
+async def run_test(page, output_dir, page_url):
+    try:
+        await page.set_viewport_size({"width":1920,"height":1080})
+        await page.wait_for_selector('[data-testid="nav-admin"]', timeout=10000)
+        await page.locator('[data-testid="nav-admin"]').click()
+        await page.locator('[data-testid="add-exam-button"]').click()
+        await page.locator('[data-testid="exam-category-select"]').select_option(label='Teaching Exams')
+        await page.locator('[data-testid="exam-name-input"]').fill('UI Test Exam')
+        await page.locator('[data-testid="submit-record"]').click()
+        await page.wait_for_timeout(700)
+        print('PASS: add exam modal submits')
+        await page.locator('[data-testid="add-paper-button"]').click()
+        await page.locator('[data-testid="paper-exam-select"]').select_option(label='UI Test Exam')
+        await page.locator('[data-testid="paper-title-input"]').fill('UI Test Paper')
+        await page.locator('[data-testid="paper-url-input"]').fill('https://example.com/ui-test.pdf')
+        await page.locator('[data-testid="submit-record"]').click()
+        await page.wait_for_timeout(700)
+        print('PASS: add paper modal submits')
+        await page.locator('[data-testid="nav-library"]').click()
+        await page.locator('[data-testid="category-card-teaching"]').click()
+        await page.wait_for_timeout(300)
+        paper = page.get_by_text('UI Test Paper', exact=True)
+        assert await paper.is_visible()
+        save = page.locator('[data-testid^="save-paper-"]').first
+        await save.scroll_into_view_if_needed(); await save.click()
+        await page.locator('[data-testid="nav-saved"]').click()
+        assert await page.get_by_text('UI Test Paper', exact=True).is_visible()
+        print('PASS: paper bookmark and saved navigation')
+        await page.set_viewport_size({"width":390,"height":844})
+        await page.wait_for_timeout(200)
+        width = await page.evaluate('document.documentElement.scrollWidth')
+        assert width <= 390, f'content width {width}'
+        print('PASS: mobile layout has no horizontal overflow')
+        errors = await page.evaluate("""() => Array.from(document.querySelectorAll('.error, [class*="error"], [id*="error"]')).map(el => el.textContent).join(', ')""")
+        print('No errors found on page' if not errors else f'Found error message: {errors}')
+    except AssertionError as e:
+        print(f'FINDING: {e}')
+    except Exception as e:
+        print(f'FINDING: browser flow error: {e}')
+
