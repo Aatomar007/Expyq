@@ -1,0 +1,88 @@
+{
+  "app_name": "SarkariPYQ Hub - Official Competitive Exam PDF Library",
+  "app_type": "hybrid_fullstack",
+  "context": "Exam preparation portal for Indian government competitive exams (UPSC, SSC, Teaching, State Civil Services, Banking, Railways, etc.) providing official previous year question papers (PYQs) with PDF viewing, downloading, bookmarking, and comprehensive Admin management.",
+  "archetype": "Swiss & High-Contrast (Authority, Clarity, Truth) combined with Organic & Earthy accents (Reliable educational portal)",
+  "typography": {
+    "heading_font": "Plus Jakarta Sans, sans-serif",
+    "body_font": "Inter, sans-serif",
+    "mono_font": "JetBrains Mono, monospace"
+  },
+  "colors": {
+    "primary": "#1E3A8A",
+    "primary_hover": "#1E40AF",
+    "accent": "#EA580C",
+    "background_light": "#F8FAFC",
+    "background_dark": "#0F172A",
+    "card_light": "#FFFFFF",
+    "card_dark": "#1E293B",
+    "text_dark": "#0F172A",
+    "text_light": "#F8FAFC",
+    "muted": "#64748B",
+    "border": "#E2E8F0",
+    "sarkari_red": "#DC2626",
+    "sarkari_green": "#16A34A"
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800",
+    "shadows": "shadow-sm hover:shadow-md transition-shadow duration-200",
+    "radius": "rounded-lg"
+  },
+  "categories_default": [
+    {
+      "id": "teaching",
+      "name": "Teaching Exams",
+      "name_hi": "शिक्षण परीक्षाएं",
+      "exams": ["CTET", "UPTET", "KVS PGT/TGT", "DSSSB", "Super TET", "NVS"]
+    },
+    {
+      "id": "ssc",
+      "name": "SSC Exams",
+      "name_hi": "एसएससी परीक्षाएं",
+      "exams": ["SSC CGL", "SSC CHSL", "SSC MTS", "SSC CPO", "SSC JE", "SSC Stenographer"]
+    },
+    {
+      "id": "upsc",
+      "name": "UPSC & Civil Services",
+      "name_hi": "यूपीएससी और सिविल सेवा",
+      "exams": ["UPSC Civil Services (IAS)", "UPSC NDA", "UPSC CDS", "UPSC EPFO", "UPSC CAPF"]
+    },
+    {
+      "id": "state_civil",
+      "name": "State Civil Services",
+      "name_hi": "राज्य सिविल सेवा",
+      "exams": ["UPPSC PCS", "BPSC CCE", "MPPSC State Service", "RAS / RTM", "WBPSC", "JPSC"]
+    },
+    {
+      "id": "banking",
+      "name": "Banking & Insurance",
+      "name_hi": "बैंकिंग और बीमा",
+      "exams": ["IBPS PO", "IBPS Clerk", "SBI PO", "SBI Clerk", "RBI Grade B", "LIC AAO"]
+    },
+    {
+      "id": "railways",
+      "name": "Railways (RRB)",
+      "name_hi": "रेलवे (आरआरबी)",
+      "exams": ["RRB NTPC", "RRB Group D", "RRB ALP", "RRB JE"]
+    },
+    {
+      "id": "defence",
+      "name": "Defence & Police",
+      "name_hi": "रक्षा और पुलिस",
+      "exams": ["Indian Navy SSR/AA", "Indian Airforce XY", "UP Police Constable", "Delhi Police Constable", "Bihar Police SI"]
+    }
+  ],
+  "key_features": [
+    "Bilingual Support (English & Hindi toggle)",
+    "Category & Exam structured browsing (Sarkari Result inspired dashboard & list views)",
+    "Year-wise PYQ paper links with official PDF download and in-browser preview modal",
+    "Advanced search & filtering by exam, year, subject (General Studies, Reasoning, Quantitative, English, Hindi, Technical), and language",
+    "Bookmarks / Saved papers management with local storage persistence",
+    "Full Admin Management Panel: Add/Edit/Delete Categories, Exams, and Year-wise PYQ paper PDF links with secure admin authentication state"
+  ],
+  "image_urls": {
+    "library_hero": "https://images.unsplash.com/photo-1682203533806-8b5457c84c91?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTV8MHwxfHNlYXJjaHwzfHxnb3Zlcm5tZW50JTIwbGlicmFyeSUyMHN0dWR5JTIwYm9va3MlMjBpbmRpYXxlbnwwfHx8fDE3OTMxMjI1ODV8MA&ixlib=rb-4.1.0&q=85",
+    "study_books": "https://images.unsplash.com/photo-1682203533347-10b924b3c253?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTV8MHwxfHNlYXJjaHwyfHxnb3Zlcm5tZW50JTIwbGlicmFyeSUyMHN0dWR5JTIwYm9va3MlMjBpbmRpYXxlbnwwfHx8fDE3OTMxMjI1ODV8MA&ixlib=rb-4.1.0&q=85"
+  },
+  "instructions_to_main_agent": "Implement a full-stack React frontend and FastAPI backend application for 'SarkariPYQ Hub'. Include bilingual switcher (English/Hindi), Sarkari-style notice boards, category grids, exam detail modals with year-wise PDF links, advanced filtering (year, subject, language), bookmarking system, and a fully functional Admin Management panel allowing admins to create and manage categories, exams, and PYQ PDFs."
+}
