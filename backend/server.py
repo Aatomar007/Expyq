@@ -21,7 +21,6 @@ app = FastAPI()
 api = APIRouter(prefix='/api')
 
 JWT_ALGORITHM = 'HS256'
-MAX_PDF_BYTES = 30 * 1024 * 1024
 STORAGE_BASE = (os.environ.get('INTEGRATION_PROXY_URL') or '').strip() or 'https://integrations.emergentagent.com'
 STORAGE_URL = STORAGE_BASE.rstrip('/') + '/objstore/api/v1/storage'
 APP_NAME = 'sarkari-pyq'
@@ -317,8 +316,8 @@ async def create_paper(
     data = await file.read()
     if not data.startswith(b'%PDF'):
         raise HTTPException(400, 'Only PDF files are allowed')
-    if len(data) > MAX_PDF_BYTES:
-        raise HTTPException(400, 'PDF must be under 30 MB')
+    if len(data) == 0:
+        raise HTTPException(400, 'Empty file')
     path = f'{APP_NAME}/papers/{exam_id}/{uuid.uuid4()}.pdf'
     try:
         result = await asyncio.to_thread(put_object, path, data, 'application/pdf')

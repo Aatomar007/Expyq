@@ -35,7 +35,7 @@ export function PaperUploadForm({ examId, refresh }) {
     <div className="two"><input placeholder="Subject" value={form.subject} onChange={set('subject')} data-testid="paper-subject-input" />
       <select value={form.language} onChange={set('language')} data-testid="paper-language-select"><option>English</option><option>Hindi</option><option>Bilingual</option></select></div>
     <label className="field-label">About this paper (shown to students, helps SEO)<textarea rows={3} placeholder="Exam date, shift, total questions, marks, duration..." value={form.about} onChange={set('about')} data-testid="paper-about-input" /></label>
-    <label className="file-drop" data-testid="paper-file-label"><Upload size={18} /><span>{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : 'Choose PDF file (max 30 MB)'}</span>
+    <label className="file-drop" data-testid="paper-file-label"><Upload size={18} /><span>{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : 'Choose PDF file'}</span>
       <input ref={fileRef} type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files[0] || null)} data-testid="paper-file-input" /></label>
     <button className="submit" disabled={busy} data-testid="upload-paper-button">{busy ? 'Uploading…' : 'Upload paper'}</button>
   </form>;
