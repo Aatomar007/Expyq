@@ -1,25 +1,66 @@
-import { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
-import { Search, Bookmark, BookmarkCheck, ExternalLink, Settings2, ArrowLeft, Plus, Trash2, BookOpen, Languages, LayoutGrid } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, NavLink, Link } from 'react-router-dom';
+import { Bookmark, BookOpen, Settings2, Languages } from 'lucide-react';
+import { Toaster } from 'sonner';
 import './App.css';
+import './table.css';
+import './pages.css';
+import { api } from './lib/api';
+import { copy } from './lib/i18n';
+import { Home, CategoryPage, ExamPage, SavedPage } from './components/Pages';
+import { AdminLogin } from './components/AdminLogin';
+import { AdminPanel } from './components/AdminPanel';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
-const copy = { en: { library:'Paper library', hi:'भारत सरकार की परीक्षाओं के आधिकारिक पिछले वर्ष के प्रश्नपत्र', browse:'Browse by category', empty:'No papers added yet', emptyHint:'Official papers will appear here once an administrator adds their links.', saved:'Saved papers', admin:'Admin desk', search:'Search exams, subjects or paper titles', categories:'Categories', exams:'Exams', papers:'papers', open:'View official PDF', save:'Save', remove:'Remove', addCategory:'Add category', addExam:'Add exam', addPaper:'Add paper link', back:'Back to categories', all:'All papers', manage:'Manage library', year:'Year', subject:'Subject', language:'Language', name:'Name', hindiName:'Hindi name', url:'Official PDF link', title:'Paper title', choose:'Choose exam', create:'Create', noSaved:'Nothing saved yet' }, hi: { library:'प्रश्नपत्र पुस्तकालय', hi:'भारत सरकार की परीक्षाओं के आधिकारिक पिछले वर्ष के प्रश्नपत्र', browse:'श्रेणी के अनुसार देखें', empty:'अभी कोई प्रश्नपत्र नहीं जोड़ा गया', emptyHint:'व्यवस्थापक द्वारा लिंक जोड़ने के बाद आधिकारिक प्रश्नपत्र यहां दिखाई देंगे।', saved:'सहेजे गए प्रश्नपत्र', admin:'एडमिन डेस्क', search:'परीक्षा, विषय या प्रश्नपत्र खोजें', categories:'श्रेणियां', exams:'परीक्षाएं', papers:'प्रश्नपत्र', open:'आधिकारिक PDF देखें', save:'सहेजें', remove:'हटाएं', addCategory:'श्रेणी जोड़ें', addExam:'परीक्षा जोड़ें', addPaper:'प्रश्नपत्र लिंक जोड़ें', back:'श्रेणियों पर वापस', all:'सभी प्रश्नपत्र', manage:'पुस्तकालय प्रबंधित करें', year:'वर्ष', subject:'विषय', language:'भाषा', name:'नाम', hindiName:'हिंदी नाम', url:'आधिकारिक PDF लिंक', title:'प्रश्नपत्र का नाम', choose:'परीक्षा चुनें', create:'बनाएं', noSaved:'अभी कुछ भी सेव नहीं है' } };
-
-function App() {
-  const [lang,setLang]=useState('en'), [categories,setCategories]=useState([]), [exams,setExams]=useState([]), [papers,setPapers]=useState([]), [view,setView]=useState('home'), [selected,setSelected]=useState(null), [query,setQuery]=useState(''), [saved,setSaved]=useState(()=>JSON.parse(localStorage.getItem('saved-papers')||'[]')), [modal,setModal]=useState(null);
-  const t=copy[lang];
-  const load=async()=>{ const [c,e,p]=await Promise.all([axios.get(`${API}/categories`),axios.get(`${API}/exams`),axios.get(`${API}/papers`)]); setCategories(c.data);setExams(e.data);setPapers(p.data); };
-  useEffect(()=>{load().catch(console.error)},[]); useEffect(()=>localStorage.setItem('saved-papers',JSON.stringify(saved)),[saved]);
-  const categoryExams=exams.filter(e=>e.category_id===selected?.id);
-  const visiblePapers=useMemo(()=>papers.filter(p=>{const inScope=!selected||(selected.exam? p.exam_id===selected.exam.id:categoryExams.some(e=>e.id===p.exam_id));return inScope&&`${p.title} ${p.subject}`.toLowerCase().includes(query.toLowerCase())}),[papers,selected,query,categoryExams]);
-  const toggleSave=(p)=>setSaved(s=>s.some(x=>x.id===p.id)?s.filter(x=>x.id!==p.id):[...s,p]);
-  return <div className="shell"><header className="topbar"><div className="brand" onClick={()=>{setView('home');setSelected(null)}} data-testid="brand-home"><span className="brand-mark">S</span><span>Sarkari<span>PYQ</span><small>OFFICIAL PAPER LIBRARY</small></span></div><nav><button className={view==='home'?'active':''} onClick={()=>{setView('home');setSelected(null)}} data-testid="nav-library"><BookOpen size={16}/>{t.library}</button><button className={view==='saved'?'active':''} onClick={()=>setView('saved')} data-testid="nav-saved"><Bookmark size={16}/>{t.saved}<b>{saved.length}</b></button><button className={view==='admin'?'active':''} onClick={()=>setView('admin')} data-testid="nav-admin"><Settings2 size={16}/>{t.admin}</button><button className="lang" onClick={()=>setLang(lang==='en'?'hi':'en')} data-testid="language-toggle"><Languages size={16}/> {lang==='en'?'हिंदी':'English'}</button></nav></header>
-    <main>{view==='admin'?<Admin categories={categories} exams={exams} papers={papers} modal={modal} setModal={setModal} refresh={load} t={t}/>:view==='saved'?<section className="content"><PageTitle eyebrow={t.saved} title={t.saved} sub={t.noSaved}/><PaperList list={saved} t={t} saved={saved} toggleSave={toggleSave}/></section>:selected?<section className="content"><button className="back" onClick={()=>{setSelected(null);setQuery('')}} data-testid="back-to-categories"><ArrowLeft size={16}/>{t.back}</button><PageTitle eyebrow={selected.name} title={lang==='hi'&&selected.name_hi?selected.name_hi:selected.name} sub={selected.eligibility}/><div className="searchline"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} data-testid="paper-search-input"/></div>{categoryExams.length===0?<Empty t={t}/>:<div className="exam-tabs">{categoryExams.map(e=><button className={selected.exam?.id===e.id?'selected':''} onClick={()=>setSelected({...selected,exam:e})} key={e.id} data-testid={`exam-tab-${e.id}`}>{lang==='hi'&&e.name_hi?e.name_hi:e.name}<span>{papers.filter(p=>p.exam_id===e.id).length}</span></button>)}</div>}<PaperList list={visiblePapers} t={t} saved={saved} toggleSave={toggleSave}/></section>:<><section className="hero"><div><p className="eyebrow">{t.library} / 2025</p><h1>{t.hi}</h1><p className="hero-sub">One reliable shelf for official previous year papers — organised for faster revision.</p><div className="hero-search"><Search size={21}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} data-testid="global-search-input"/><kbd>⌘ K</kbd></div></div><div className="hero-stamp"><span>भारत</span><strong>पढ़ो</strong><em>आगे बढ़ो</em></div></section><section className="content"><PageTitle eyebrow={t.browse} title={t.categories} sub={`${categories.length} curated sections · Official links only`}/><div className="category-grid">{categories.map((c,i)=><button className="category" style={{'--delay':`${i*45}ms`}} onClick={()=>setSelected(c)} key={c.id} data-testid={`category-card-${c.id}`}><span className="cat-number">0{i+1}</span><LayoutGrid size={20}/><strong>{lang==='hi'&&c.name_hi?c.name_hi:c.name}</strong><small>{c.eligibility}</small><span className="arrow">→</span></button>)}</div><div className="notice"><span>NOTICE / सूचना</span><p>Only official source links are listed. Verify the paper notice and year before starting your preparation.</p><a href="https://upsc.gov.in/examinations/previous-question-papers" target="_blank" rel="noreferrer" data-testid="official-source-link">Official source ↗</a></div></section></>}</main><footer>Built for focused preparation <span>•</span> Official links, clearer revision</footer></div>
+function Header({ t, lang, setLang, savedCount }) {
+  return <header className="topbar">
+    <Link className="brand" to="/" data-testid="brand-home"><span className="brand-mark">E</span><span>Ex<span>PYQ</span><small>OFFICIAL PAPER LIBRARY</small></span></Link>
+    <nav>
+      <NavLink end to="/" data-testid="nav-library"><BookOpen size={16} />{t.library}</NavLink>
+      <NavLink to="/saved" data-testid="nav-saved"><Bookmark size={16} />{t.saved}<b>{savedCount}</b></NavLink>
+      <NavLink to="/admin" data-testid="nav-admin"><Settings2 size={16} />{t.admin}</NavLink>
+      <button className="lang" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} data-testid="language-toggle"><Languages size={16} />{lang === 'en' ? 'हिंदी' : 'English'}</button>
+    </nav>
+  </header>;
 }
 
-const PageTitle=({eyebrow,title,sub})=><div className="page-title"><p className="eyebrow">{eyebrow}</p><h2>{title}</h2><p>{sub}</p></div>;
-const Empty=({t})=><div className="empty"><BookOpen size={28}/><strong>{t.empty}</strong><p>{t.emptyHint}</p></div>;
-function PaperList({list,t,saved,toggleSave}){return <div className="paper-list">{list.length===0?<Empty t={t}/>:list.map(p=><article className="paper" key={p.id}><div className="pdf-icon">PDF</div><div className="paper-main"><small>{p.year} · {p.subject} · {p.language}</small><h3>{p.title}</h3>{p.note&&<p>{p.note}</p>}</div><a className="view-link" href={p.official_url} target="_blank" rel="noreferrer" data-testid={`view-paper-${p.id}`}>{t.open}<ExternalLink size={15}/></a><button className="save-btn" onClick={()=>toggleSave(p)} data-testid={`save-paper-${p.id}`}>{saved.some(x=>x.id===p.id)?<BookmarkCheck size={19}/>:<Bookmark size={19}/>}<span>{saved.some(x=>x.id===p.id)?t.remove:t.save}</span></button></article>)}</div>}
-function Admin({categories,exams,papers,modal,setModal,refresh,t}){const [form,setForm]=useState({});const [error,setError]=useState('');const open=(kind)=>{setError('');setForm({});setModal(kind)};const submit=async(e)=>{e.preventDefault();setError('');const endpoint=modal==='category'?'categories':modal==='exam'?'exams':'papers';try{await axios.post(`${API}/${endpoint}`,form);setForm({});setModal(null);refresh()}catch(err){setError('Could not save this record. Please check the fields and try again.')}};return <section className="content admin"><PageTitle eyebrow="CONTROL ROOM" title={t.manage} sub="Add categories, exams and official year-wise paper links."/><div className="admin-actions"><button onClick={()=>open('category')} data-testid="add-category-button"><Plus size={17}/>{t.addCategory}</button><button onClick={()=>open('exam')} data-testid="add-exam-button"><Plus size={17}/>{t.addExam}</button><button onClick={()=>open('paper')} data-testid="add-paper-button"><Plus size={17}/>{t.addPaper}</button></div><div className="admin-table"><div className="table-head"><span>{t.categories}</span><span>{t.exams}</span><span>{t.papers}</span></div><div className="stats"><strong>{categories.length}<small>sections</small></strong><strong>{exams.length}<small>exams</small></strong><strong>{papers.length}<small>links live</small></strong></div><p className="admin-note">Start by adding an exam inside a category, then attach each previous-year paper using its official PDF URL.</p></div>{modal&&<div className="modal-backdrop"><form className="modal" onSubmit={submit}><button type="button" className="modal-close" onClick={()=>setModal(null)} data-testid="close-modal">×</button><p className="eyebrow">NEW RECORD</p><h3>{modal==='category'?t.addCategory:modal==='exam'?t.addExam:t.addPaper}</h3>{modal==='category'&&<><input required placeholder={t.name} value={form.name||''} onChange={e=>setForm({...form,name:e.target.value})} data-testid="category-name-input"/><input placeholder={t.hindiName} value={form.name_hi||''} onChange={e=>setForm({...form,name_hi:e.target.value})}/><input placeholder="Eligibility" value={form.eligibility||''} onChange={e=>setForm({...form,eligibility:e.target.value})}/></>}{modal==='exam'&&<><select required onChange={e=>setForm({...form,category_id:e.target.value})} data-testid="exam-category-select"><option value="">{t.categories}</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select><input required placeholder={t.name} onChange={e=>setForm({...form,name:e.target.value})} data-testid="exam-name-input"/><input placeholder={t.hindiName} onChange={e=>setForm({...form,name_hi:e.target.value})}/></>}{modal==='paper'&&<><select required onChange={e=>setForm({...form,exam_id:e.target.value})} data-testid="paper-exam-select"><option value="">{t.choose}</option>{exams.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select><input required placeholder={t.title} onChange={e=>setForm({...form,title:e.target.value})} data-testid="paper-title-input"/><div className="two"><label className="field-label">{t.year}<input required type="number" min="1900" max="2100" placeholder="2024" onChange={e=>setForm({...form,year:Number(e.target.value)})} data-testid="paper-year-input"/></label><label className="field-label">{t.subject}<input placeholder="General Studies" onChange={e=>setForm({...form,subject:e.target.value})}/></label></div><div className="two"><label className="field-label">{t.language}<input placeholder="English" onChange={e=>setForm({...form,language:e.target.value})}/></label><label className="field-label">{t.url}<input required type="url" placeholder="https://...pdf" onChange={e=>setForm({...form,official_url:e.target.value})} data-testid="paper-url-input"/></label></div></>} {error&&<div className="form-error" role="alert" data-testid="admin-form-error">{error}</div>}<button className="submit" data-testid="submit-record">{t.create} <Plus size={16}/></button></form></div>}</section>}
-export default App;
+function AdminRoute({ data, refresh }) {
+  const [user, setUser] = useState(null);
+  useEffect(() => {
+    if (!localStorage.getItem('admin-token')) return setUser(false);
+    api.get('/auth/me').then((r) => setUser(r.data)).catch(() => { localStorage.removeItem('admin-token'); setUser(false); });
+  }, []);
+  const logout = () => { localStorage.removeItem('admin-token'); setUser(false); };
+  if (user === null) return <section className="content"><p className="muted">Checking session…</p></section>;
+  return user ? <AdminPanel data={data} refresh={refresh} onLogout={logout} /> : <AdminLogin onLogin={setUser} />;
+}
+
+export default function App() {
+  const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'en');
+  const [data, setData] = useState({ categories: [], exams: [], papers: [] });
+  const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('saved-papers') || '[]'));
+  const t = copy[lang];
+  const refresh = useCallback(async () => {
+    const put = (key) => (r) => setData((d) => ({ ...d, [key]: r.data }));
+    const [, , p] = await Promise.all([api.get('/categories').then(put('categories')), api.get('/exams').then(put('exams')), api.get('/papers')]);
+    setData((d) => ({ ...d, papers: p.data }));
+    setSaved((s) => s.map((x) => p.data.find((y) => y.id === x.id)).filter(Boolean));
+  }, []);
+  useEffect(() => { refresh().catch(console.error); }, [refresh]);
+  useEffect(() => localStorage.setItem('saved-papers', JSON.stringify(saved)), [saved]);
+  useEffect(() => { localStorage.setItem('lang', lang); document.documentElement.lang = lang; }, [lang]);
+  const toggleSave = (p) => setSaved((s) => (s.some((x) => x.id === p.id) ? s.filter((x) => x.id !== p.id) : [...s, p]));
+  const props = { data, lang, t, saved, toggleSave };
+
+  return <BrowserRouter><div className="shell">
+    <Header t={t} lang={lang} setLang={setLang} savedCount={saved.length} />
+    <main><Routes>
+      <Route path="/" element={<Home {...props} />} />
+      <Route path="/category/:id" element={<CategoryPage {...props} />} />
+      <Route path="/exam/:id" element={<ExamPage {...props} />} />
+      <Route path="/saved" element={<SavedPage {...props} />} />
+      <Route path="/admin" element={<AdminRoute data={data} refresh={refresh} />} />
+    </Routes></main>
+    <footer>Built for focused preparation <span>•</span> Official papers, clearer revision</footer>
+    <Toaster position="top-right" richColors />
+  </div></BrowserRouter>;
+}
