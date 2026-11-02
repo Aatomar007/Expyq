@@ -22,6 +22,8 @@ export function Home({ data, lang, t, saved, toggleSave }) {
   useSeo('ExPYQ – Official Previous Year Question Papers PDF', 'Download official previous year question papers PDF of SSC, UPSC, Teaching, Banking, Railways and State exams in Hindi & English.');
   const results = useMemo(() => (query.trim() ? data.papers.filter((p) => matches(p, query)) : []), [query, data.papers]);
   const examName = (p) => pick(lang, data.exams.find((e) => e.id === p.exam_id), 'name');
+  const pinned = data.categories.filter((c) => c.pinned);
+  const rest = data.categories.filter((c) => !c.pinned);
   return <>
     <section className="hero"><div>
       <p className="eyebrow">{t.library}</p><h1>{t.heroTitle}</h1><p className="hero-sub">{t.heroSub}</p>
@@ -29,17 +31,31 @@ export function Home({ data, lang, t, saved, toggleSave }) {
     </div></section>
     <section className="content">
       {query.trim() && <div className="search-results" data-testid="search-results"><PageTitle eyebrow={t.results} title={`${results.length} ${t.papers}`} /><PaperTable list={results} t={t} saved={saved} toggleSave={toggleSave} examName={examName} /></div>}
-      <PageTitle eyebrow={t.browse} title={t.categories} sub={`${data.categories.length} ${t.categories} · ${data.exams.length} ${t.exams} · ${data.papers.length} ${t.papers}`} />
-      <div className="cat-boxes">{data.categories.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} />)}</div>
+      <LatestStrip data={data} lang={lang} t={t} />
+      {pinned.length > 0 && <div className="cat-boxes pinned-boxes" data-testid="pinned-categories">{pinned.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} pinned />)}</div>}
+      <PageTitle eyebrow={t.browse} title={t.categories} sub={`${rest.length} ${t.categories} · ${data.exams.length} ${t.exams} · ${data.papers.length} ${t.papers}`} />
+      <div className="cat-boxes">{rest.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} />)}</div>
     </section>
   </>;
 }
 
-function CategoryBox({ c, lang, t, data }) {
+const TILE_COLORS = ['#e53935', '#ef6c00', '#d81b9a', '#1a237e', '#7c8a00', '#1e88e5', '#6d0f0f', '#2e7d32'];
+
+function LatestStrip({ data, lang, t }) {
+  const latest = [...data.papers].filter((p) => p.file_path).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
+  if (!latest.length) return null;
+  return <div className="latest-strip" data-testid="latest-papers-strip"><p className="eyebrow">{t.latest}</p><div className="latest-tiles">
+    {latest.map((p, i) => <Link key={p.id} to={`/exam/${p.exam_id}`} className="latest-tile" style={{ background: TILE_COLORS[i % TILE_COLORS.length] }} data-testid={`latest-paper-${p.id}`}>
+      <strong>{pick(lang, data.exams.find((e) => e.id === p.exam_id), 'name')} {p.year}</strong><span>{p.title}</span></Link>)}
+  </div></div>;
+}
+
+function CategoryBox({ c, lang, t, data, pinned }) {
   const exams = data.exams.filter((e) => e.category_id === c.id);
-  return <div className="cat-box" data-testid={`category-box-${c.id}`}>
+  if (pinned) exams.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return <div className={`cat-box ${pinned ? 'is-pinned' : ''}`} data-testid={`category-box-${c.id}`}>
     <Link to={`/category/${c.id}`} className="cat-box-head" data-testid={`category-card-${c.id}`}><LayoutGrid size={16} />{pick(lang, c, 'name')}</Link>
-    {exams.length === 0 ? <p className="cat-box-empty">{t.noExams}</p> : <ul>{exams.map((e) => <li key={e.id}><Link to={`/exam/${e.id}`} data-testid={`home-exam-link-${e.id}`}>{pick(lang, e, 'name')} {t.pyq}</Link><span>{data.papers.filter((p) => p.exam_id === e.id).length}</span></li>)}</ul>}
+    {exams.length === 0 ? <p className="cat-box-empty">{t.noExams}</p> : <ul>{exams.map((e) => <li key={e.id}><Link to={`/exam/${e.id}`} data-testid={`home-exam-link-${e.id}`}>{pick(lang, e, 'name')}{!pinned && ` ${t.pyq}`}</Link><span>{data.papers.filter((p) => p.exam_id === e.id).length}</span></li>)}</ul>}
     {c.eligibility && <small className="cat-box-foot">{c.eligibility}</small>}
   </div>;
 }

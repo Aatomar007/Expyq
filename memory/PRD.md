@@ -9,6 +9,7 @@ FastAPI + MongoDB (categories, exams, papers, users, login_attempts); Emergent O
 ## Implemented
 - Initial: categories/exams/papers CRUD, bilingual UI, bookmarks, table layout
 - Jun 2026: renamed to ExPYQ; lighter, faster hero; secure admin login (bcrypt, JWT, lockout after 5 failed tries); admin PDF upload instead of links (can add many papers per exam); "about" text for papers and exams (title/meta set per page for SEO); exam page shows details on top and the papers table below with View/Download/Save; home page shows Sarkari-style category boxes (light blue) with exam links listed in each; table scrolls sideways on mobile; test data removed
+- Jun 2026 (2): Latest Jobs + Recent Exams always stay at the top (admin can pin any category with a "show on top" box); coloured strip of the 8 newest papers; sitemap at /api/sitemap.xml (home, category and exam pages with last-updated dates); robots.txt
 
 ## Backlog
 - P1: Change admin password from the UI; server-side rendering/sitemap for better SEO

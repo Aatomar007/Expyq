@@ -133,6 +133,7 @@ class Category(BaseModel):
     name: str
     name_hi: str = ''
     eligibility: str = ''
+    pinned: bool = False
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -140,6 +141,7 @@ class CategoryIn(BaseModel):
     name: str
     name_hi: str = ''
     eligibility: str = ''
+    pinned: bool = False
 
 
 class Exam(BaseModel):
@@ -191,9 +193,30 @@ class PaperUpdate(BaseModel):
     about: Optional[str] = None
 
 
+PINNED_CATEGORIES = [
+    ('latest-jobs', 'Latest Jobs', 'नवीनतम नौकरियां', 'New notifications'),
+    ('recent-exams', 'Recent Exams', 'हाल की परीक्षाएं', 'Recently held exams'),
+]
+
+
 async def ensure_categories():
     if await db.categories.count_documents({}) == 0:
         await db.categories.insert_many([Category(slug=s, name=n, name_hi=h, eligibility=e).model_dump() for s, n, h, e in DEFAULT_CATEGORIES])
+    for s, n, h, e in PINNED_CATEGORIES:
+        if not await db.categories.find_one({'slug': s}):
+            await db.categories.insert_one(Category(slug=s, name=n, name_hi=h, eligibility=e, pinned=True).model_dump())
+
+
+@api.get('/sitemap.xml')
+async def sitemap(request: Request):
+    base = f"https://{request.headers.get('x-forwarded-host') or request.headers.get('host')}"
+    urls = [(f'{base}/', now_iso()[:10])]
+    urls += [(f"{base}/category/{c['id']}", c['created_at'][:10]) async for c in db.categories.find({}, {'id': 1, 'created_at': 1})]
+    latest = {p['_id']: p['last'] async for p in db.papers.aggregate([{'$group': {'_id': '$exam_id', 'last': {'$max': '$created_at'}}}])}
+    urls += [(f"{base}/exam/{e['id']}", (latest.get(e['id']) or e['created_at'])[:10]) async for e in db.exams.find({}, {'id': 1, 'created_at': 1})]
+    body = ''.join(f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>' for u, d in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
+    return Response(content=xml, media_type='application/xml')
 
 
 @api.get('/health')
@@ -204,8 +227,8 @@ async def health():
 # ---------- categories ----------
 @api.get('/categories', response_model=List[Category])
 async def categories():
-    await ensure_categories()
-    return await db.categories.find({}, {'_id': 0}).sort('name', 1).to_list(200)
+    docs = await db.categories.find({}, {'_id': 0}).to_list(200)
+    return sorted(docs, key=lambda c: (not c.get('pinned'), c['slug'] != 'latest-jobs', c['name'].lower()))
 
 
 @api.post('/categories', response_model=Category)
@@ -347,6 +370,7 @@ app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.env
 async def startup():
     await db.users.create_index('email', unique=True)
     await db.login_attempts.create_index('identifier')
+    await ensure_categories()
     email = os.environ['ADMIN_EMAIL'].lower()
     if not await db.users.find_one({'email': email}):
         await db.users.insert_one({'id': str(uuid.uuid4()), 'email': email, 'password_hash': hash_password(os.environ['ADMIN_PASSWORD']), 'name': 'Admin', 'role': 'admin', 'created_at': now_iso()})

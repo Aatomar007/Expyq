@@ -28,9 +28,9 @@ export function AdminPanel({ data, refresh, onLogout }) {
       <button className="ghost-btn" onClick={onLogout} data-testid="admin-logout-button"><LogOut size={15} />Log out</button></div>
     <div className="admin-grid">
       <aside className="admin-side" data-testid="admin-tree">
-        <button className="side-add" onClick={() => setCatForm({ name: '', name_hi: '', eligibility: '' })} data-testid="add-category-button"><Plus size={15} />Add category</button>
+        <button className="side-add" onClick={() => setCatForm({ name: '', name_hi: '', eligibility: '', pinned: false })} data-testid="add-category-button"><Plus size={15} />Add category</button>
         {data.categories.map((c) => <div className="tree-cat" key={c.id}>
-          <div className="tree-cat-head"><FolderOpen size={14} /><strong>{c.name}</strong>
+          <div className="tree-cat-head"><FolderOpen size={14} /><strong>{c.name}{c.pinned && <em className="pin-tag">TOP</em>}</strong>
             <button title="Edit" onClick={() => setCatForm(c)} data-testid={`edit-category-${c.id}`}><Pencil size={13} /></button>
             <button title="Delete" onClick={() => removeCategory(c)} data-testid={`delete-category-${c.id}`}><Trash2 size={13} /></button></div>
           {data.exams.filter((e) => e.category_id === c.id).map((e) => <button key={e.id} className={`tree-exam ${examId === e.id ? 'on' : ''}`} onClick={() => setExamId(e.id)} data-testid={`admin-exam-${e.id}`}>{e.name}<span>{data.papers.filter((p) => p.exam_id === e.id).length}</span></button>)}
@@ -48,6 +48,7 @@ export function AdminPanel({ data, refresh, onLogout }) {
       <input required placeholder="Name (English)" value={catForm.name} onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} data-testid="category-name-input" />
       <input placeholder="Name (Hindi)" value={catForm.name_hi} onChange={(e) => setCatForm({ ...catForm, name_hi: e.target.value })} data-testid="category-name-hi-input" />
       <input placeholder="Eligibility e.g. Graduation" value={catForm.eligibility} onChange={(e) => setCatForm({ ...catForm, eligibility: e.target.value })} data-testid="category-eligibility-input" />
+      <label className="check-row"><input type="checkbox" checked={!!catForm.pinned} onChange={(e) => setCatForm({ ...catForm, pinned: e.target.checked })} data-testid="category-pinned-checkbox" />Always show on top of home page</label>
       <button className="submit" data-testid="submit-category">Save</button>
     </form></div>}
   </section>;
