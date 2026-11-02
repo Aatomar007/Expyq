@@ -1,0 +1,44 @@
+{
+  "summary": "Full e2e test of ExPYQ: admin JWT login/logout, protected CRUD, multipart PDF upload (multi-paper, form stays open), exam details edit, paper edit/delete, home category boxes -> exam page, inline view / attachment download, bookmarks + /saved persistence, search & year filter, Hindi toggle, mobile 390px horizontal table scroll. Backend 20/21 pass; only failure is brute-force lockout not triggering behind ingress. Frontend all requested flows pass.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/login", "issue": "Brute-force lockout ineffective: identifier = request.client.host + email, but client.host is the rotating ingress/proxy pod IP (observed 10.39.141.190 and 10.64.128.6 for the same client), so 6 failed attempts were split across 2 counters (2 and 4) and the 6th returned 401 instead of 429. Use first IP of X-Forwarded-For (fallback client.host), or key on email only.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "CORS", "issue": "CORS_ORIGINS='*' with allow_credentials=False. Fine for Bearer-token auth (no cookies used), but playbook expects explicit origins; httpOnly cookies are not used (token in localStorage)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdminPanel/ExamManager", "issue": "ExamManager key is 'new' for any draft; clicking 'Add exam' under category A then under category B does not remount, so the category select keeps category A.", "selector": "[data-testid^=add-exam-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (Hindi)", "issues": ["'sections' word in '12 sections · ...' subtitle is hardcoded English, not translated"]},
+      {"screen": "Home", "issues": ["Leftover test categories in shared DB from previous runs: 'UI Test Category', 't ', 'Teacher' (with exam 'Uptgt'), 'UI Test Exam' under Teaching Exams - admin should delete before launch"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_expyq_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix login lockout identifier to use X-Forwarded-For client IP (or email-only) so 5 failed attempts -> 429",
+    "Reset ExamManager when draft category changes (e.g. key={exam?.id || `new-${draft?.category_id}`})",
+    "Translate 'sections' label in Home subtitle",
+    "Clean up leftover test categories/exams from earlier iterations"
+  ],
+  "critical_code_review_comments": [
+    "Login lockout keyed on proxy IP (see backend critical).",
+    "Token stored in localStorage (XSS-exposed) rather than httpOnly cookie; acceptable for MVP but deviates from auth playbook.",
+    "delete_paper/delete_exam/delete_category do not delete stored objects in object storage (orphan files) and delete_paper returns ok even for nonexistent id.",
+    "paper_file loads whole PDF into memory per request with no caching; up to 30MB per view could be slow - consider StreamingResponse/Cache-Control headers.",
+    "Frontend fetches ALL papers (/api/papers up to 2000) on every load; fine now, will not scale.",
+    "MAX_PDF_BYTES checked after file.read() - whole upload buffered before size check."
+  ],
+  "updated_files": ["/app/backend/tests/test_expyq_api.py (new)", "/app/backend/tests/test_library_api.py (removed - obsolete, used JSON paper creation without auth)"],
+  "success_rate": {"backend": "95% (20/21)", "frontend": "100% of requested flows"},
+  "test_credentials": "admin@sarkaripyq.in / Admin@123 (from /app/memory/test_credentials.md) - works. bcrypt hash starts with $2b$; seed only inserts when admin missing.",
+  "seed_data_creation": "Created and then deleted TEST_UI Category / TEST_UI Exam / papers and TEST_Cat via API. No residual data from this run.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=<frontend/.env value>; pytest /app/backend/tests/test_expyq_api.py. Lockout test uses random email so admin never gets locked. In headless Chromium, opening PDF view in new tab hangs on load_state - just verify target=_blank/href. Download via expect_download works (filename TEST_UI_Paper_EDITED_2024.pdf). Use '.admin-paper' selector for admin rows (data-testid prefix admin-paper- also matches admin-paper-list).",
+  "rca of the issue": "Lockout: server.py login() builds ident from request.client.host. Behind Kubernetes ingress, the connecting peer is one of several proxy pods, so the same user gets multiple identifiers; DB showed '10.39.141.190:email' count 2 and '10.64.128.6:email' count 4 after 6 attempts. Mitigation: ip = request.headers.get('x-forwarded-for','').split(',')[0].strip() or request.client.host."
+}

@@ -105,7 +105,7 @@ class LoginIn(BaseModel):
 @api.post('/auth/login')
 async def login(payload: LoginIn, request: Request):
     email = payload.email.strip().lower()
-    ident = f"{request.client.host if request.client else 'x'}:{email}"
+    ident = email
     attempt = await db.login_attempts.find_one({'identifier': ident})
     if attempt and attempt.get('count', 0) >= 5 and attempt.get('locked_until', '') > now_iso():
         raise HTTPException(429, 'Too many failed attempts. Try again in 15 minutes.')

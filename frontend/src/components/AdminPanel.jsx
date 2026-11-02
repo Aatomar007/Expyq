@@ -38,7 +38,7 @@ export function AdminPanel({ data, refresh, onLogout }) {
         </div>)}
       </aside>
       <div className="admin-main">
-        {examId ? <ExamManager key={exam?.id || 'new'} exam={exam} draft={typeof examId === 'object' ? examId : null} data={data} refresh={refresh} onSelect={setExamId} />
+        {examId ? <ExamManager key={exam?.id || `new-${examId?.category_id}`} exam={exam} draft={typeof examId === 'object' ? examId : null} data={data} refresh={refresh} onSelect={setExamId} />
           : <div className="admin-hint" data-testid="admin-hint"><h3>Choose an exam on the left</h3><p>Open an exam to write its details (shown at the top of the exam page) and upload as many year-wise PDF papers as you need. Use “Add exam” under a category to create a new one.</p></div>}
       </div>
     </div>

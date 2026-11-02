@@ -29,7 +29,7 @@ export function Home({ data, lang, t, saved, toggleSave }) {
     </div></section>
     <section className="content">
       {query.trim() && <div className="search-results" data-testid="search-results"><PageTitle eyebrow={t.results} title={`${results.length} ${t.papers}`} /><PaperTable list={results} t={t} saved={saved} toggleSave={toggleSave} examName={examName} /></div>}
-      <PageTitle eyebrow={t.browse} title={t.categories} sub={`${data.categories.length} sections · ${data.exams.length} ${t.exams} · ${data.papers.length} ${t.papers}`} />
+      <PageTitle eyebrow={t.browse} title={t.categories} sub={`${data.categories.length} ${t.categories} · ${data.exams.length} ${t.exams} · ${data.papers.length} ${t.papers}`} />
       <div className="cat-boxes">{data.categories.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} />)}</div>
     </section>
   </>;

@@ -83,9 +83,9 @@ a.category{text-decoration:none;color:inherit}
 .hero:after{display:none}
 .hero h1{font-size:clamp(26px,3.4vw,42px);letter-spacing:-1px}
 .cat-boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start}
-.cat-box{background:#fff;border:2px solid #a30f12;display:flex;flex-direction:column}
-.cat-box-head{background:#a30f12;color:#fff;text-decoration:none;font:800 18px Manrope;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;transition:background-color .2s}
-.cat-box-head:hover{background:#7f0b0d}
+.cat-box{background:#fff;border:2px solid #5aa9e6;display:flex;flex-direction:column}
+.cat-box-head{background:#5aa9e6;color:#fff;text-decoration:none;font:800 18px Manrope;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;transition:background-color .2s}
+.cat-box-head:hover{background:#3b8fd0}
 .cat-box ul{margin:0;padding:14px 18px 14px 34px;display:grid;gap:10px}
 .cat-box li{font-size:14px;line-height:1.4}
 .cat-box li a{color:#0b3cc1;text-decoration:underline;text-underline-offset:2px}
@@ -95,3 +95,4 @@ a.category{text-decoration:none;color:inherit}
 .cat-box-foot{border-top:1px solid var(--line);color:var(--muted);font:10px 'DM Mono';padding:8px 16px;text-transform:uppercase;letter-spacing:.5px}
 @media(max-width:1000px){.cat-boxes{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.cat-boxes{grid-template-columns:1fr}}
+.panel .field-label,.login-card .field-label{font:600 12px Manrope;color:var(--muted)}
