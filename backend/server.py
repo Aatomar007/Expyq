@@ -29,34 +29,6 @@ STORAGE_URL = STORAGE_BASE.rstrip('/') + '/objstore/api/v1/storage'
 APP_NAME = 'sarkari-pyq'
 storage_key = None
 
-from dotenv import load_dotenv
-from pathlib import Path
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
-
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File, Form
-from fastapi.responses import Response, HTMLResponse
-from fastapi.responses import RedirectResponse
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional
-from datetime import datetime, timezone, timedelta
-from urllib.parse import quote
-import os, uuid, logging, re, bcrypt, jwt, requests, asyncio, json
-
-logger = logging.getLogger('server')
-logging.basicConfig(level=logging.INFO)
-client = AsyncIOMotorClient(os.environ['MONGO_URL'])
-db = client[os.environ['DB_NAME']]
-app = FastAPI()
-api = APIRouter(prefix='/api')
-
-JWT_ALGORITHM = 'HS256'
-STORAGE_BASE = (os.environ.get('INTEGRATION_PROXY_URL') or '').strip() or 'https://integrations.emergentagent.com'
-STORAGE_URL = STORAGE_BASE.rstrip('/') + '/objstore/api/v1/storage'
-APP_NAME = 'sarkari-pyq'
-storage_key = None
 
 DEFAULT_CATEGORIES = [
     ('teaching', 'Teaching Exams', 'शिक्षण परीक्षाएं', 'Graduation / B.Ed'),
