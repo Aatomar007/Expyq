@@ -159,6 +159,100 @@ def decrypt_google_token(encrypted_token: str) -> str:
         encrypted_token.encode()
     ).decode()
 
+async def get_google_credentials():
+    record = await db.google_drive_auth.find_one({'key': 'primary'})
+
+    if not record or not record.get('encrypted_token'):
+        raise HTTPException(
+            status_code=503,
+            detail='Google Drive is not connected. Please connect it first.'
+        )
+
+    try:
+        token_json = decrypt_google_token(record['encrypted_token'])
+        token_info = json.loads(token_json)
+
+        credentials = Credentials.from_authorized_user_info(
+            token_info,
+            scopes=GOOGLE_SCOPES
+        )
+
+        if credentials.expired and credentials.refresh_token:
+            await asyncio.to_thread(
+                credentials.refresh,
+                GoogleRequest()
+            )
+
+            encrypted = encrypt_google_token(credentials.to_json())
+
+            await db.google_drive_auth.update_one(
+                {'key': 'primary'},
+                {'$set': {'encrypted_token': encrypted}}
+            )
+
+        return credentials
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception('Google Drive credentials error')
+        raise HTTPException(
+            status_code=503,
+            detail='Google Drive authentication failed. Please reconnect Google Drive.'
+        )
+
+
+def upload_pdf_to_drive(credentials, data: bytes, filename: str):
+    folder_id = os.environ.get('GOOGLE_DRIVE_FOLDER_ID')
+
+    if not folder_id:
+        raise Exception('GOOGLE_DRIVE_FOLDER_ID is missing')
+
+    service = build(
+        'drive',
+        'v3',
+        credentials=credentials,
+        cache_discovery=False
+    )
+
+    safe_filename = re.sub(r'[^\w.\- ]', '_', filename)
+
+    media = MediaIoBaseUpload(
+        io.BytesIO(data),
+        mimetype='application/pdf',
+        resumable=True
+    )
+
+    result = service.files().create(
+        body={
+            'name': safe_filename,
+            'parents': [folder_id]
+        },
+        media_body=media,
+        fields='id,name,size,webViewLink'
+    ).execute()
+
+    return result
+
+
+def download_drive_file(credentials, file_id: str):
+    service = build(
+        'drive',
+        'v3',
+        credentials=credentials,
+        cache_discovery=False
+    )
+
+    request = service.files().get_media(fileId=file_id)
+    output = io.BytesIO()
+    downloader = MediaIoBaseDownload(output, request)
+
+    done = False
+    while not done:
+        _, done = downloader.next_chunk()
+
+    return output.getvalue()
+
 
 @api.get('/google-drive/connect')
 async def google_drive_connect(admin: dict = Depends(require_admin)):
