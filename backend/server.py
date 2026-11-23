@@ -99,6 +99,198 @@ async def require_admin(request: Request) -> dict:
         raise HTTPException(403, 'Admin access required')
     return user
 
+# ---------- GOOGLE DRIVE OAUTH ----------
+
+GOOGLE_SCOPES = [
+    'https://www.googleapis.com/auth/drive'
+]
+
+
+def get_google_flow(state=None):
+    client_id = os.environ.get('GOOGLE_CLIENT_ID')
+    client_secret = os.environ.get('GOOGLE_CLIENT_SECRET')
+    redirect_uri = os.environ.get('GOOGLE_REDIRECT_URI')
+
+    if not client_id or not client_secret or not redirect_uri:
+        raise RuntimeError('Google OAuth environment variables are missing')
+
+    config = {
+        'web': {
+            'client_id': client_id,
+            'client_secret': client_secret,
+            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            'token_uri': 'https://oauth2.googleapis.com/token',
+            'redirect_uris': [redirect_uri]
+        }
+    }
+
+    return Flow.from_client_config(
+        config,
+        scopes=GOOGLE_SCOPES,
+        state=state,
+        redirect_uri=redirect_uri
+    )
+
+
+def encrypt_google_token(token_json: str) -> str:
+    key = os.environ.get('GOOGLE_TOKEN_ENCRYPTION_KEY')
+
+    if not key:
+        raise RuntimeError('Google token encryption key is missing')
+
+    return Fernet(key.encode()).encrypt(
+        token_json.encode()
+    ).decode()
+
+
+def decrypt_google_token(encrypted_token: str) -> str:
+    key = os.environ.get('GOOGLE_TOKEN_ENCRYPTION_KEY')
+
+    if not key:
+        raise RuntimeError('Google token encryption key is missing')
+
+    return Fernet(key.encode()).decrypt(
+        encrypted_token.encode()
+    ).decode()
+
+
+@api.get('/google-drive/connect')
+async def google_drive_connect(admin: dict = Depends(require_admin)):
+    try:
+        nonce = uuid.uuid4().hex
+
+        state_payload = {
+            'purpose': 'google_drive_connect',
+            'admin_id': admin['id'],
+            'nonce': nonce,
+            'exp': datetime.now(timezone.utc) + timedelta(minutes=10)
+        }
+
+        state = jwt.encode(
+            state_payload,
+            os.environ['JWT_SECRET'],
+            algorithm=JWT_ALGORITHM
+        )
+
+        await db.google_drive_states.insert_one({
+            'nonce': nonce,
+            'admin_id': admin['id'],
+            'created_at': now_iso()
+        })
+
+        flow = get_google_flow(state=state)
+
+        auth_url, _ = flow.authorization_url(
+            access_type='offline',
+            include_granted_scopes='true',
+            prompt='consent'
+        )
+
+        return {'auth_url': auth_url}
+
+    except Exception as e:
+        logger.exception('Google Drive connection start failed')
+        raise HTTPException(
+            500,
+            'Could not start Google Drive connection'
+        )
+
+
+@api.get('/google-drive/callback', response_class=HTMLResponse)
+async def google_drive_callback(
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None
+):
+    if error:
+        return HTMLResponse(
+            '<h2>Google Drive connection was cancelled or denied.</h2>',
+            status_code=400
+        )
+
+    if not code or not state:
+        raise HTTPException(400, 'Missing Google OAuth code or state')
+
+    try:
+        payload = jwt.decode(
+            state,
+            os.environ['JWT_SECRET'],
+            algorithms=[JWT_ALGORITHM]
+        )
+
+        if payload.get('purpose') != 'google_drive_connect':
+            raise HTTPException(400, 'Invalid OAuth state')
+
+        nonce = payload.get('nonce')
+        admin_id = payload.get('admin_id')
+
+        if not nonce or not admin_id:
+            raise HTTPException(400, 'Invalid OAuth state')
+
+        saved_state = await db.google_drive_states.find_one_and_delete({
+            'nonce': nonce,
+            'admin_id': admin_id
+        })
+
+        if not saved_state:
+            raise HTTPException(
+                400,
+                'OAuth state expired or already used'
+            )
+
+        flow = get_google_flow(state=state)
+
+        await asyncio.to_thread(
+            flow.fetch_token,
+            code=code
+        )
+
+        credentials_json = flow.credentials.to_json()
+
+        encrypted_token = encrypt_google_token(
+            credentials_json
+        )
+
+        await db.google_drive_auth.update_one(
+            {'key': 'primary'},
+            {
+                '$set': {
+                    'key': 'primary',
+                    'admin_id': admin_id,
+                    'encrypted_token': encrypted_token,
+                    'connected_at': now_iso()
+                }
+            },
+            upsert=True
+        )
+
+        return HTMLResponse("""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>ExPYQ Google Drive</title>
+        </head>
+        <body style="font-family:Arial;text-align:center;padding:50px">
+            <h2>Google Drive Connected Successfully!</h2>
+            <p>Your Google account has been connected to ExPYQ.</p>
+            <p>You can close this window and return to Admin Panel.</p>
+        </body>
+        </html>
+        """)
+
+    except HTTPException:
+        raise
+
+    except jwt.InvalidTokenError:
+        raise HTTPException(400, 'Invalid or expired OAuth state')
+
+    except Exception:
+        logger.exception('Google Drive OAuth callback failed')
+        raise HTTPException(
+            500,
+            'Google Drive connection failed'
+        )
+
 
 class LoginIn(BaseModel):
     email: str
