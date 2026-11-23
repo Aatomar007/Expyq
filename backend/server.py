@@ -384,10 +384,10 @@ async def create_paper(
     if not file:
         raise HTTPException(400, 'Add a Google Drive link or choose a PDF file')
     data = await file.read()
-    if not data.startswith(b'%PDF'):
-        raise HTTPException(400, 'Only PDF files are allowed')
     if len(data) == 0:
         raise HTTPException(400, 'Empty file')
+    if not data.startswith(b'%PDF'):
+        raise HTTPException(400, 'Only PDF files are allowed')
     path = f'{APP_NAME}/papers/{exam_id}/{uuid.uuid4()}.pdf'
     try:
         result = await asyncio.to_thread(put_object, path, data, 'application/pdf')
@@ -402,8 +402,11 @@ async def create_paper(
 @api.put('/papers/{item_id}', response_model=Paper)
 async def update_paper(item_id: str, payload: PaperUpdate, _=Depends(require_admin)):
     changes = {k: v for k, v in payload.model_dump().items() if v is not None}
-    if changes.get('official_url'):
-        changes['official_url'] = check_drive_url(changes['official_url'])
+    if 'official_url' in changes:
+        if changes['official_url'].strip():
+            changes['official_url'] = check_drive_url(changes['official_url'])
+        else:
+            changes.pop('official_url')
     doc = await db.papers.find_one_and_update({'id': item_id}, {'$set': changes}, projection={'_id': 0}, return_document=True)
     if not doc:
         raise HTTPException(404, 'Paper not found')
@@ -477,10 +480,16 @@ async def get_post(item_id: str):
     return doc
 
 
-@api.post('/posts', response_model=Post)
-async def create_post(payload: PostIn, _=Depends(require_admin)):
+async def validate_post(payload: PostIn):
     if not await db.sections.find_one({'id': payload.section_id}):
         raise HTTPException(404, 'Section not found')
+    if payload.exam_id and not await db.exams.find_one({'id': payload.exam_id}):
+        raise HTTPException(400, 'Linked exam not found')
+
+
+@api.post('/posts', response_model=Post)
+async def create_post(payload: PostIn, _=Depends(require_admin)):
+    await validate_post(payload)
     obj = Post(**{**payload.model_dump(), 'links': clean_links(payload.links)})
     await db.posts.insert_one(obj.model_dump())
     return obj
@@ -488,6 +497,7 @@ async def create_post(payload: PostIn, _=Depends(require_admin)):
 
 @api.put('/posts/{item_id}', response_model=Post)
 async def update_post(item_id: str, payload: PostIn, _=Depends(require_admin)):
+    await validate_post(payload)
     changes = {**payload.model_dump(), 'links': clean_links(payload.links), 'updated_at': now_iso()}
     doc = await db.posts.find_one_and_update({'id': item_id}, {'$set': changes}, projection={'_id': 0}, return_document=True)
     if not doc:

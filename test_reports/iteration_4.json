@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 4: tested Sarkari-Result style sections/posts feature end-to-end plus Drive-link papers. Backend 31/31 pytest pass (new tests/test_sections_posts.py + existing test_expyq_api.py). UI: home 3 columns (Latest Jobs/Results/Admit Cards) above PYQ section; post page details/info boxes/important links table with Previous Papers row -> exam page; section page; admin Posts tab (add column, add post with default 3 link rows, add/remove link, exam select, save, edit, invalid link toast, delete post, delete column); PYQ tab Drive paper add (invalid link error toast, valid saved), exam page View/Download point to drive.google.com; Hindi toggle; 390px mobile without horizontal overflow. All passed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PUT /api/posts", "issue": "exam_id not validated against exams collection (invalid id silently stored; frontend just hides Previous Papers row)"},
+      {"endpoint": "POST /api/papers", "issue": "len(data)==0 check is dead code (after startswith('%PDF') check)"},
+      {"endpoint": "PUT /api/papers/{id}", "issue": "official_url='' bypasses drive validation and clears the link of a Drive-only paper, leaving it without any file"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home columns (desktop)", "issues": ["Columns have unequal heights when one column has a wrapped/longer title (Sarkari-style columns usually align bottom edges) - consider align-items: stretch"]},
+      {"screen": "Home", "issues": ["Columns are placed below the large PYQ hero/search banner, not at the very top of the page as in Sarkari Result layout; hero copy still talks only about papers"]},
+      {"screen": "Exam page", "issues": ["Search input placeholder truncated ('Search exams, subjects or pape')"]},
+      {"screen": "Mobile header 390px", "issues": ["Nav labels wrap into 2 lines in Hindi; cramped but usable"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sections_posts.py", "/app/backend/tests/test_expyq_api.py", "/app/test_reports/pytest/pytest_results_iter4.xml"],
+  "action_items": [
+    "Optional: validate exam_id on posts; prevent clearing official_url on Drive-only papers",
+    "Optional design: equal-height home columns; consider moving columns closer to page top"
+  ],
+  "critical_code_review_comments": [
+    "DELETE /api/sections cascades and deletes all posts in that column - confirm text says so (it does); fine",
+    "Posts list returns up to 2000 posts in one call and home loads all posts; fine now, paginate later"
+  ],
+  "updated_files": ["/app/backend/tests/test_sections_posts.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ section/posts/category/exam/drive paper; all deleted by id. Remaining data: 3 default sections, sample post, SSC CGL and upsc cse exams untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin admin@sarkaripyq.in/Admin@123. Regression: pytest /app/backend/tests/ (31 tests). Sample post id 419ace74-9bbf-4232-a115-fca267693ba1 linked to SSC CGL exam 0ae7ec08-ddf7-4eee-8595-3ad6dc23d85a. Existing papers are file uploads, not Drive links."
+}

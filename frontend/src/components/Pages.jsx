@@ -26,13 +26,13 @@ export function Home({ data, lang, t, saved, toggleSave }) {
   const pinned = data.categories.filter((c) => c.pinned);
   const rest = data.categories.filter((c) => !c.pinned);
   return <>
+    <section className="content top-cols"><HomeColumns data={data} lang={lang} t={t} /></section>
     <section className="hero"><div>
-      <p className="eyebrow">{t.library}</p><h1>{t.heroTitle}</h1><p className="hero-sub">{t.heroSub}</p>
+      <p className="eyebrow">{t.pyqSection}</p><h1>{t.heroTitle}</h1><p className="hero-sub">{t.heroSub}</p>
       <div className="hero-search"><Search size={21} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} data-testid="global-search-input" /></div>
     </div></section>
     <section className="content">
       {query.trim() && <div className="search-results" data-testid="search-results"><PageTitle eyebrow={t.results} title={`${results.length} ${t.papers}`} /><PaperTable list={results} t={t} saved={saved} toggleSave={toggleSave} examName={examName} /></div>}
-      <HomeColumns data={data} lang={lang} t={t} />
       <div className="pyq-section" data-testid="pyq-section">
         <h2 className="pyq-section-title">{t.pyqSection}</h2>
         <LatestStrip data={data} lang={lang} t={t} />
@@ -107,7 +107,7 @@ export function ExamPage({ data, lang, t, saved, toggleSave }) {
       {about ? <div className="about-block" data-testid="exam-about">{about}</div> : exam.description && <div className="about-block">{exam.description}</div>}
     </header>
     <div className="pyq-head"><h2>{pick(lang, exam, 'name')} — {t.pyq}</h2>
-      <div className="pyq-filters"><div className="searchline"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} data-testid="paper-search-input" /></div>
+      <div className="pyq-filters"><div className="searchline"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={lang === 'hi' ? 'प्रश्नपत्र खोजें' : 'Search papers'} data-testid="paper-search-input" /></div>
         <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="year-filter"><option value="">{t.allYears}</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></div>
     </div>
     <PaperTable list={list} t={t} saved={saved} toggleSave={toggleSave} />
