@@ -474,6 +474,7 @@ class Paper(BaseModel):
     language: str = 'English'
     about: str = ''
     file_path: str = ''
+    drive_file_id: str = ''
     file_name: str = ''
     file_size: int = 0
     official_url: str = ''
