@@ -193,18 +193,72 @@ class PaperUpdate(BaseModel):
     official_url: Optional[str] = None
 
 
-PINNED_CATEGORIES = [
-    ('latest-jobs', 'Latest Jobs', 'नवीनतम नौकरियां', 'New notifications'),
-    ('recent-exams', 'Recent Exams', 'हाल की परीक्षाएं', 'Recently held exams'),
+DEFAULT_SECTIONS = [
+    ('Latest Jobs', 'नवीनतम नौकरियां'),
+    ('Results', 'रिजल्ट'),
+    ('Admit Cards', 'एडमिट कार्ड'),
 ]
+
+
+class Section(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    name_hi: str = ''
+    order: int = 0
+    created_at: str = Field(default_factory=now_iso)
+
+
+class SectionIn(BaseModel):
+    name: str
+    name_hi: str = ''
+    order: int = 0
+
+
+class PostLink(BaseModel):
+    label: str
+    url: str
+
+
+class PostIn(BaseModel):
+    section_id: str
+    title: str
+    title_hi: str = ''
+    short_info: str = ''
+    details: str = ''
+    important_dates: str = ''
+    application_fee: str = ''
+    age_limit: str = ''
+    vacancy: str = ''
+    eligibility: str = ''
+    exam_id: str = ''
+    links: List[PostLink] = []
+
+
+class Post(PostIn):
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=now_iso)
+    updated_at: str = Field(default_factory=now_iso)
+
+
+def clean_links(links: List[PostLink]) -> list:
+    out = []
+    for link in links:
+        if not link.label.strip() or not link.url.strip():
+            continue
+        if not re.match(r'^https?://', link.url.strip()):
+            raise HTTPException(400, f'Link for "{link.label}" must start with http:// or https://')
+        out.append({'label': link.label.strip(), 'url': link.url.strip()})
+    return out
 
 
 async def ensure_categories():
     if await db.categories.count_documents({}) == 0:
         await db.categories.insert_many([Category(slug=s, name=n, name_hi=h, eligibility=e).model_dump() for s, n, h, e in DEFAULT_CATEGORIES])
-    for s, n, h, e in PINNED_CATEGORIES:
-        if not await db.categories.find_one({'slug': s}):
-            await db.categories.insert_one(Category(slug=s, name=n, name_hi=h, eligibility=e, pinned=True).model_dump())
+    await db.categories.delete_many({'slug': {'$in': ['latest-jobs', 'recent-exams']}, 'id': {'$nin': await db.exams.distinct('category_id')}})
+    if await db.sections.count_documents({}) == 0:
+        await db.sections.insert_many([Section(name=n, name_hi=h, order=i).model_dump() for i, (n, h) in enumerate(DEFAULT_SECTIONS)])
 
 
 @api.get('/sitemap.xml')
@@ -214,6 +268,7 @@ async def sitemap(request: Request):
     urls += [(f"{base}/category/{c['id']}", c['created_at'][:10]) async for c in db.categories.find({}, {'id': 1, 'created_at': 1})]
     latest = {p['_id']: p['last'] async for p in db.papers.aggregate([{'$group': {'_id': '$exam_id', 'last': {'$max': '$created_at'}}}])}
     urls += [(f"{base}/exam/{e['id']}", (latest.get(e['id']) or e['created_at'])[:10]) async for e in db.exams.find({}, {'id': 1, 'created_at': 1})]
+    urls += [(f"{base}/post/{p['id']}", p['updated_at'][:10]) async for p in db.posts.find({}, {'id': 1, 'updated_at': 1})]
     body = ''.join(f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>' for u, d in urls)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
     return Response(content=xml, media_type='application/xml')
@@ -374,6 +429,75 @@ async def paper_file(item_id: str, download: bool = False):
 @api.delete('/papers/{item_id}')
 async def delete_paper(item_id: str, _=Depends(require_admin)):
     await db.papers.delete_one({'id': item_id})
+    return {'ok': True}
+
+
+# ---------- sections & posts (jobs / results / admit cards) ----------
+@api.get('/sections', response_model=List[Section])
+async def sections():
+    return await db.sections.find({}, {'_id': 0}).sort([('order', 1), ('created_at', 1)]).to_list(50)
+
+
+@api.post('/sections', response_model=Section)
+async def create_section(payload: SectionIn, _=Depends(require_admin)):
+    obj = Section(**payload.model_dump())
+    await db.sections.insert_one(obj.model_dump())
+    return obj
+
+
+@api.put('/sections/{item_id}', response_model=Section)
+async def update_section(item_id: str, payload: SectionIn, _=Depends(require_admin)):
+    doc = await db.sections.find_one_and_update({'id': item_id}, {'$set': payload.model_dump()}, projection={'_id': 0}, return_document=True)
+    if not doc:
+        raise HTTPException(404, 'Section not found')
+    return doc
+
+
+@api.delete('/sections/{item_id}')
+async def delete_section(item_id: str, _=Depends(require_admin)):
+    await db.posts.delete_many({'section_id': item_id})
+    await db.sections.delete_one({'id': item_id})
+    return {'ok': True}
+
+
+POST_LIST_FIELDS = {'_id': 0, 'id': 1, 'section_id': 1, 'title': 1, 'title_hi': 1, 'short_info': 1, 'exam_id': 1, 'created_at': 1, 'updated_at': 1}
+
+
+@api.get('/posts')
+async def posts(section_id: Optional[str] = None):
+    query = {'section_id': section_id} if section_id else {}
+    return await db.posts.find(query, POST_LIST_FIELDS).sort('created_at', -1).to_list(2000)
+
+
+@api.get('/posts/{item_id}', response_model=Post)
+async def get_post(item_id: str):
+    doc = await db.posts.find_one({'id': item_id}, {'_id': 0})
+    if not doc:
+        raise HTTPException(404, 'Post not found')
+    return doc
+
+
+@api.post('/posts', response_model=Post)
+async def create_post(payload: PostIn, _=Depends(require_admin)):
+    if not await db.sections.find_one({'id': payload.section_id}):
+        raise HTTPException(404, 'Section not found')
+    obj = Post(**{**payload.model_dump(), 'links': clean_links(payload.links)})
+    await db.posts.insert_one(obj.model_dump())
+    return obj
+
+
+@api.put('/posts/{item_id}', response_model=Post)
+async def update_post(item_id: str, payload: PostIn, _=Depends(require_admin)):
+    changes = {**payload.model_dump(), 'links': clean_links(payload.links), 'updated_at': now_iso()}
+    doc = await db.posts.find_one_and_update({'id': item_id}, {'$set': changes}, projection={'_id': 0}, return_document=True)
+    if not doc:
+        raise HTTPException(404, 'Post not found')
+    return doc
+
+
+@api.delete('/posts/{item_id}')
+async def delete_post(item_id: str, _=Depends(require_admin)):
+    await db.posts.delete_one({'id': item_id})
     return {'ok': True}
 
 

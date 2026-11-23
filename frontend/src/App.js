@@ -10,6 +10,7 @@ import { copy } from './lib/i18n';
 import { Home, CategoryPage, ExamPage, SavedPage } from './components/Pages';
 import { AdminLogin } from './components/AdminLogin';
 import { AdminPanel } from './components/AdminPanel';
+import { PostPage, SectionPage } from './components/PostPage';
 
 function Header({ t, lang, setLang, savedCount }) {
   return <header className="topbar">
@@ -36,12 +37,13 @@ function AdminRoute({ data, refresh }) {
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'en');
-  const [data, setData] = useState({ categories: [], exams: [], papers: [] });
+  const [data, setData] = useState({ categories: [], exams: [], papers: [], sections: [], posts: [] });
   const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('saved-papers') || '[]'));
   const t = copy[lang];
   const refresh = useCallback(async () => {
     const put = (key) => (r) => setData((d) => ({ ...d, [key]: r.data }));
-    const [, , p] = await Promise.all([api.get('/categories').then(put('categories')), api.get('/exams').then(put('exams')), api.get('/papers')]);
+    const [, , p] = await Promise.all([api.get('/categories').then(put('categories')), api.get('/exams').then(put('exams')), api.get('/papers'),
+      api.get('/sections').then(put('sections')), api.get('/posts').then(put('posts'))]);
     setData((d) => ({ ...d, papers: p.data }));
     setSaved((s) => s.map((x) => p.data.find((y) => y.id === x.id)).filter(Boolean));
   }, []);
@@ -57,6 +59,8 @@ export default function App() {
       <Route path="/" element={<Home {...props} />} />
       <Route path="/category/:id" element={<CategoryPage {...props} />} />
       <Route path="/exam/:id" element={<ExamPage {...props} />} />
+      <Route path="/post/:id" element={<PostPage {...props} />} />
+      <Route path="/section/:id" element={<SectionPage {...props} />} />
       <Route path="/saved" element={<SavedPage {...props} />} />
       <Route path="/admin" element={<AdminRoute data={data} refresh={refresh} />} />
     </Routes></main>

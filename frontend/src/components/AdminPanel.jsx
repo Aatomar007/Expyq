@@ -4,8 +4,22 @@ import { toast } from 'sonner';
 import { api, errorText } from '../lib/api';
 import { PageTitle } from './Pages';
 import { ExamManager } from './ExamManager';
+import { PostsAdmin } from './PostsAdmin';
 
 export function AdminPanel({ data, refresh, onLogout }) {
+  const [tab, setTab] = useState('posts');
+  return <section className="content admin">
+    <div className="admin-top"><PageTitle eyebrow="CONTROL ROOM" title="Manage website" sub={`${data.posts.length} posts · ${data.exams.length} exams · ${data.papers.length} papers`} />
+      <button className="ghost-btn" onClick={onLogout} data-testid="admin-logout-button"><LogOut size={15} />Log out</button></div>
+    <div className="admin-tabs">
+      <button className={tab === 'posts' ? 'on' : ''} onClick={() => setTab('posts')} data-testid="admin-tab-posts">Jobs, Results & Admit Cards</button>
+      <button className={tab === 'papers' ? 'on' : ''} onClick={() => setTab('papers')} data-testid="admin-tab-papers">PYQ – Exams & Previous Papers</button>
+    </div>
+    {tab === 'posts' ? <PostsAdmin data={data} refresh={refresh} /> : <PapersAdmin data={data} refresh={refresh} />}
+  </section>;
+}
+
+function PapersAdmin({ data, refresh }) {
   const [examId, setExamId] = useState(null);
   const [catForm, setCatForm] = useState(null);
   const exam = data.exams.find((e) => e.id === examId);
@@ -23,9 +37,7 @@ export function AdminPanel({ data, refresh, onLogout }) {
     try { await api.delete(`/categories/${c.id}`); toast.success('Category deleted'); refresh(); } catch (err) { toast.error(errorText(err)); }
   };
 
-  return <section className="content admin">
-    <div className="admin-top"><PageTitle eyebrow="CONTROL ROOM" title="Manage library" sub={`${data.categories.length} categories · ${data.exams.length} exams · ${data.papers.length} papers`} />
-      <button className="ghost-btn" onClick={onLogout} data-testid="admin-logout-button"><LogOut size={15} />Log out</button></div>
+  return <>
     <div className="admin-grid">
       <aside className="admin-side" data-testid="admin-tree">
         <button className="side-add" onClick={() => setCatForm({ name: '', name_hi: '', eligibility: '', pinned: false })} data-testid="add-category-button"><Plus size={15} />Add category</button>
@@ -51,5 +63,5 @@ export function AdminPanel({ data, refresh, onLogout }) {
       <label className="check-row"><input type="checkbox" checked={!!catForm.pinned} onChange={(e) => setCatForm({ ...catForm, pinned: e.target.checked })} data-testid="category-pinned-checkbox" />Always show on top of home page</label>
       <button className="submit" data-testid="submit-category">Save</button>
     </form></div>}
-  </section>;
+  </>;
 }

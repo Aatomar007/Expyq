@@ -6,7 +6,7 @@ export const copy = {
     noSaved: 'Papers you save will appear here', noExams: 'No exams added in this category yet', view: 'View', download: 'Download', save: 'Save', remove: 'Saved',
     year: 'Year', paper: 'Paper', subject: 'Subject', language: 'Language', actions: 'Actions', back: 'Back', aboutExam: 'About the exam',
     conductedBy: 'Conducted by', officialSite: 'Official website', pyq: 'Previous year papers', allYears: 'All years', results: 'Search results',
-    openExam: 'View papers', home: 'Home', latest: 'Latest papers added',
+    openExam: 'View papers', home: 'Home', latest: 'Latest papers added', pyqSection: 'Previous Year Papers (PYQ)', viewAll: 'View all', prevPapers: 'Previous Papers', importantLinks: 'Important Links', clickHere: 'Click Here', important_dates: 'Important Dates', application_fee: 'Application Fee', age_limit: 'Age Limit', vacancy: 'Vacancy Details', eligibility: 'Eligibility', updated: 'Updated', noPosts: 'Nothing posted yet',
   },
   hi: {
     library: 'प्रश्नपत्र पुस्तकालय', heroTitle: 'भारत सरकार की परीक्षाओं के आधिकारिक पिछले वर्ष के प्रश्नपत्र', heroSub: 'आधिकारिक पिछले वर्ष के प्रश्नपत्र एक ही जगह — तेज़ रिवीजन के लिए व्यवस्थित।',
@@ -15,6 +15,6 @@ export const copy = {
     noSaved: 'आपके सहेजे गए प्रश्नपत्र यहां दिखेंगे', noExams: 'इस श्रेणी में अभी कोई परीक्षा नहीं है', view: 'देखें', download: 'डाउनलोड', save: 'सहेजें', remove: 'सहेजा गया',
     year: 'वर्ष', paper: 'प्रश्नपत्र', subject: 'विषय', language: 'भाषा', actions: 'विकल्प', back: 'वापस', aboutExam: 'परीक्षा के बारे में',
     conductedBy: 'आयोजक', officialSite: 'आधिकारिक वेबसाइट', pyq: 'पिछले वर्ष के प्रश्नपत्र', allYears: 'सभी वर्ष', results: 'खोज परिणाम',
-    openExam: 'प्रश्नपत्र देखें', home: 'होम', latest: 'नए जोड़े गए प्रश्नपत्र',
+    openExam: 'प्रश्नपत्र देखें', home: 'होम', latest: 'नए जोड़े गए प्रश्नपत्र', pyqSection: 'पिछले वर्ष के प्रश्नपत्र (PYQ)', viewAll: 'सभी देखें', prevPapers: 'पिछले प्रश्नपत्र', importantLinks: 'महत्वपूर्ण लिंक', clickHere: 'यहां क्लिक करें', important_dates: 'महत्वपूर्ण तिथियां', application_fee: 'आवेदन शुल्क', age_limit: 'आयु सीमा', vacancy: 'रिक्ति विवरण', eligibility: 'योग्यता', updated: 'अपडेट', noPosts: 'अभी कुछ पोस्ट नहीं हुआ',
   },
 };

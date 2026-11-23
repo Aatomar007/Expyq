@@ -3,12 +3,13 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Search, LayoutGrid, ArrowLeft, ExternalLink, Building2 } from 'lucide-react';
 import { PaperTable, Empty } from './PaperTable';
 import { pick } from '../lib/api';
+import { HomeColumns } from './HomeColumns';
 
 export const PageTitle = ({ eyebrow, title, sub }) => <div className="page-title"><p className="eyebrow">{eyebrow}</p><h2>{title}</h2>{sub && <p>{sub}</p>}</div>;
 
 const matches = (p, q) => `${p.title} ${p.subject} ${p.about} ${p.year}`.toLowerCase().includes(q.toLowerCase());
 
-function useSeo(title, description) {
+export function useSeo(title, description) {
   useEffect(() => {
     document.title = title;
     let m = document.querySelector('meta[name="description"]');
@@ -31,10 +32,14 @@ export function Home({ data, lang, t, saved, toggleSave }) {
     </div></section>
     <section className="content">
       {query.trim() && <div className="search-results" data-testid="search-results"><PageTitle eyebrow={t.results} title={`${results.length} ${t.papers}`} /><PaperTable list={results} t={t} saved={saved} toggleSave={toggleSave} examName={examName} /></div>}
-      <LatestStrip data={data} lang={lang} t={t} />
+      <HomeColumns data={data} lang={lang} t={t} />
+      <div className="pyq-section" data-testid="pyq-section">
+        <h2 className="pyq-section-title">{t.pyqSection}</h2>
+        <LatestStrip data={data} lang={lang} t={t} />
       {pinned.length > 0 && <div className="cat-boxes pinned-boxes" data-testid="pinned-categories">{pinned.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} pinned />)}</div>}
       <PageTitle eyebrow={t.browse} title={t.categories} sub={`${rest.length} ${t.categories} · ${data.exams.length} ${t.exams} · ${data.papers.length} ${t.papers}`} />
       <div className="cat-boxes">{rest.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} />)}</div>
+      </div>
     </section>
   </>;
 }
