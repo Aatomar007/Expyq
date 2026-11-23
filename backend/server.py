@@ -190,6 +190,7 @@ class PaperUpdate(BaseModel):
     subject: Optional[str] = None
     language: Optional[str] = None
     about: Optional[str] = None
+    official_url: Optional[str] = None
 
 
 PINNED_CATEGORIES = [
@@ -305,14 +306,28 @@ async def papers(q: Optional[str] = None, exam_id: Optional[str] = None, year: O
     return await db.papers.find(query, {'_id': 0}).sort('year', -1).to_list(2000)
 
 
+def check_drive_url(url: str) -> str:
+    url = url.strip()
+    if not re.match(r'^https://(drive|docs)\.google\.com/', url) or not re.search(r'(/d/|[?&]id=)[\w-]{10,}', url):
+        raise HTTPException(400, 'Please paste a valid Google Drive file link')
+    return url
+
+
 @api.post('/papers', response_model=Paper)
 async def create_paper(
     exam_id: str = Form(...), title: str = Form(...), year: int = Form(...),
     subject: str = Form('General'), language: str = Form('English'), about: str = Form(''),
-    file: UploadFile = File(...), _=Depends(require_admin),
+    drive_url: str = Form(''), file: Optional[UploadFile] = File(None), _=Depends(require_admin),
 ):
     if not await db.exams.find_one({'id': exam_id}):
         raise HTTPException(404, 'Exam not found')
+    base = dict(exam_id=exam_id, title=title, year=year, subject=subject or 'General', language=language or 'English', about=about)
+    if drive_url.strip():
+        obj = Paper(**base, official_url=check_drive_url(drive_url))
+        await db.papers.insert_one(obj.model_dump())
+        return obj
+    if not file:
+        raise HTTPException(400, 'Add a Google Drive link or choose a PDF file')
     data = await file.read()
     if not data.startswith(b'%PDF'):
         raise HTTPException(400, 'Only PDF files are allowed')
@@ -324,8 +339,7 @@ async def create_paper(
     except Exception as e:
         logger.error(f'Upload failed: {e}')
         raise HTTPException(502, 'File upload failed, please try again')
-    obj = Paper(exam_id=exam_id, title=title, year=year, subject=subject or 'General', language=language or 'English',
-                about=about, file_path=result['path'], file_name=file.filename or 'paper.pdf', file_size=len(data))
+    obj = Paper(**base, file_path=result['path'], file_name=file.filename or 'paper.pdf', file_size=len(data))
     await db.papers.insert_one(obj.model_dump())
     return obj
 
@@ -333,6 +347,8 @@ async def create_paper(
 @api.put('/papers/{item_id}', response_model=Paper)
 async def update_paper(item_id: str, payload: PaperUpdate, _=Depends(require_admin)):
     changes = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if changes.get('official_url'):
+        changes['official_url'] = check_drive_url(changes['official_url'])
     doc = await db.papers.find_one_and_update({'id': item_id}, {'$set': changes}, projection={'_id': 0}, return_document=True)
     if not doc:
         raise HTTPException(404, 'Paper not found')

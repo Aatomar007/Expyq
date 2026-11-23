@@ -56,13 +56,14 @@ function AdminPaperRow({ p, refresh }) {
     <div className="two"><input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} data-testid="edit-paper-title" /><input type="number" value={edit.year} onChange={(e) => setEdit({ ...edit, year: e.target.value })} data-testid="edit-paper-year" /></div>
     <div className="two"><input value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} /><input value={edit.language} onChange={(e) => setEdit({ ...edit, language: e.target.value })} /></div>
     <textarea rows={3} value={edit.about} onChange={(e) => setEdit({ ...edit, about: e.target.value })} data-testid="edit-paper-about" />
+    {!p.file_path && <input type="url" placeholder="Google Drive link" value={edit.official_url} onChange={(e) => setEdit({ ...edit, official_url: e.target.value })} data-testid="edit-paper-drive" />}
     <div className="row-btns"><button className="submit" onClick={save} data-testid="save-paper-edit"><Save size={14} />Save</button><button className="ghost-btn" onClick={() => setEdit(null)}><X size={14} />Cancel</button></div>
   </div>;
   return <div className="admin-paper" data-testid={`admin-paper-${p.id}`}>
     <span className="year-cell">{p.year}</span>
-    <div><strong>{p.title}</strong><small>{p.subject} · {p.language}{p.file_size ? ` · ${(p.file_size / 1048576).toFixed(1)} MB` : ''}</small></div>
+    <div><strong>{p.title}</strong><small>{p.subject} · {p.language}{p.file_size ? ` · ${(p.file_size / 1048576).toFixed(1)} MB` : ' · Drive link'}</small></div>
     <a href={fileUrl(p)} target="_blank" rel="noreferrer" className="view-link">Open</a>
-    <button onClick={() => setEdit({ title: p.title, year: p.year, subject: p.subject, language: p.language, about: p.about || '' })} data-testid={`edit-paper-${p.id}`}><Pencil size={14} /></button>
+    <button onClick={() => setEdit({ title: p.title, year: p.year, subject: p.subject, language: p.language, about: p.about || '', official_url: p.official_url || '' })} data-testid={`edit-paper-${p.id}`}><Pencil size={14} /></button>
     <button onClick={remove} data-testid={`delete-paper-${p.id}`}><Trash2 size={14} /></button>
   </div>;
 }

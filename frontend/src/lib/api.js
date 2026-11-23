@@ -9,7 +9,16 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export const fileUrl = (p, download = false) => p.file_path ? `${API}/papers/${p.id}/file${download ? '?download=true' : ''}` : p.official_url;
+export const driveId = (url = '') => (url.match(/\/d\/([\w-]{10,})/) || url.match(/[?&]id=([\w-]{10,})/) || [])[1];
+
+export function fileUrl(p, download = false) {
+  if (p.file_path) return `${API}/papers/${p.id}/file${download ? '?download=true' : ''}`;
+  const id = driveId(p.official_url);
+  if (!id) return p.official_url;
+  return download ? `https://drive.google.com/uc?export=download&id=${id}` : `https://drive.google.com/file/d/${id}/view`;
+}
+
+export const canDownload = (p) => Boolean(p.file_path || driveId(p.official_url));
 
 export function errorText(err) {
   const d = err?.response?.data?.detail;

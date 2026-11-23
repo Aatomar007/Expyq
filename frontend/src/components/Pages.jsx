@@ -42,7 +42,7 @@ export function Home({ data, lang, t, saved, toggleSave }) {
 const TILE_COLORS = ['#e53935', '#ef6c00', '#d81b9a', '#1a237e', '#7c8a00', '#1e88e5', '#6d0f0f', '#2e7d32'];
 
 function LatestStrip({ data, lang, t }) {
-  const latest = [...data.papers].filter((p) => p.file_path).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
+  const latest = [...data.papers].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
   if (!latest.length) return null;
   return <div className="latest-strip" data-testid="latest-papers-strip"><p className="eyebrow">{t.latest}</p><div className="latest-tiles">
     {latest.map((p, i) => <Link key={p.id} to={`/exam/${p.exam_id}`} className="latest-tile" style={{ background: TILE_COLORS[i % TILE_COLORS.length] }} data-testid={`latest-paper-${p.id}`}>

@@ -1,5 +1,5 @@
 import { Bookmark, BookmarkCheck, Download, ExternalLink, BookOpen } from 'lucide-react';
-import { fileUrl } from '../lib/api';
+import { fileUrl, canDownload } from '../lib/api';
 
 export const Empty = ({ title, hint }) => <div className="empty" data-testid="empty-state"><BookOpen size={28} /><strong>{title}</strong>{hint && <p>{hint}</p>}</div>;
 
@@ -27,7 +27,7 @@ function PaperRow({ p, t, isSaved, toggleSave, examName }) {
       <span className="language-cell">{p.language}</span>
       <div className="row-actions">
         <a className="view-link" href={fileUrl(p)} target="_blank" rel="noreferrer" data-testid={`view-paper-${p.id}`}>{t.view}<ExternalLink size={14} /></a>
-        {p.file_path && <a className="dl-btn" href={fileUrl(p, true)} download data-testid={`download-paper-${p.id}`}><Download size={14} />{t.download}</a>}
+        {canDownload(p) && <a className="dl-btn" href={fileUrl(p, true)} target={p.file_path ? undefined : '_blank'} rel="noreferrer" download data-testid={`download-paper-${p.id}`}><Download size={14} />{t.download}</a>}
         <button className="save-btn" onClick={() => toggleSave(p)} data-testid={`save-paper-${p.id}`}>{isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}<span>{isSaved ? t.remove : t.save}</span></button>
       </div>
     </article>
