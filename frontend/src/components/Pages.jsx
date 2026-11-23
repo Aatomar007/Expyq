@@ -4,6 +4,7 @@ import { Search, LayoutGrid, ArrowLeft, ExternalLink, Building2 } from 'lucide-r
 import { PaperTable, Empty } from './PaperTable';
 import { pick } from '../lib/api';
 import { HomeColumns } from './HomeColumns';
+import { SocialBar, HighlightTiles } from './TopBanners';
 
 export const PageTitle = ({ eyebrow, title, sub }) => <div className="page-title"><p className="eyebrow">{eyebrow}</p><h2>{title}</h2>{sub && <p>{sub}</p>}</div>;
 
@@ -26,7 +27,7 @@ export function Home({ data, lang, t, saved, toggleSave }) {
   const pinned = data.categories.filter((c) => c.pinned);
   const rest = data.categories.filter((c) => !c.pinned);
   return <>
-    <section className="content top-cols"><HomeColumns data={data} lang={lang} t={t} /></section>
+    <section className="content top-cols"><SocialBar settings={data.settings} t={t} /><HighlightTiles data={data} lang={lang} /><HomeColumns data={data} lang={lang} t={t} /></section>
     <section className="hero"><div>
       <p className="eyebrow">{t.pyqSection}</p><h1>{t.heroTitle}</h1><p className="hero-sub">{t.heroSub}</p>
       <div className="hero-search"><Search size={21} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} data-testid="global-search-input" /></div>

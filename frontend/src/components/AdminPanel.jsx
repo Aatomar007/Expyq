@@ -6,6 +6,21 @@ import { PageTitle } from './Pages';
 import { ExamManager } from './ExamManager';
 import { PostsAdmin } from './PostsAdmin';
 
+function SettingsForm({ settings, refresh }) {
+  const [form, setForm] = useState({ whatsapp_url: settings?.whatsapp_url || '', telegram_url: settings?.telegram_url || '' });
+  const save = async (e) => {
+    e.preventDefault();
+    try { await api.put('/settings', form); toast.success('Settings saved'); refresh(); } catch (err) { toast.error(errorText(err)); }
+  };
+  return <form className="panel" onSubmit={save} data-testid="settings-form" style={{ maxWidth: 640 }}>
+    <div className="panel-head"><h3>Join buttons on top of home page</h3></div>
+    <p className="muted">Leave a box empty to hide that button.</p>
+    <label className="field-label">WhatsApp channel / group link<input type="url" placeholder="https://whatsapp.com/channel/..." value={form.whatsapp_url} onChange={(e) => setForm({ ...form, whatsapp_url: e.target.value })} data-testid="settings-whatsapp-input" /></label>
+    <label className="field-label">Telegram channel link<input type="url" placeholder="https://t.me/..." value={form.telegram_url} onChange={(e) => setForm({ ...form, telegram_url: e.target.value })} data-testid="settings-telegram-input" /></label>
+    <button className="submit" data-testid="save-settings-button">Save</button>
+  </form>;
+}
+
 export function AdminPanel({ data, refresh, onLogout }) {
   const [tab, setTab] = useState('posts');
   return <section className="content admin">
@@ -14,8 +29,9 @@ export function AdminPanel({ data, refresh, onLogout }) {
     <div className="admin-tabs">
       <button className={tab === 'posts' ? 'on' : ''} onClick={() => setTab('posts')} data-testid="admin-tab-posts">Jobs, Results & Admit Cards</button>
       <button className={tab === 'papers' ? 'on' : ''} onClick={() => setTab('papers')} data-testid="admin-tab-papers">PYQ – Exams & Previous Papers</button>
+      <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')} data-testid="admin-tab-settings">Site settings</button>
     </div>
-    {tab === 'posts' ? <PostsAdmin data={data} refresh={refresh} /> : <PapersAdmin data={data} refresh={refresh} />}
+    {tab === 'posts' ? <PostsAdmin data={data} refresh={refresh} /> : tab === 'papers' ? <PapersAdmin data={data} refresh={refresh} /> : <SettingsForm settings={data.settings} refresh={refresh} />}
   </section>;
 }
 

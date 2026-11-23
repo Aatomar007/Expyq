@@ -14,8 +14,8 @@ const PostPage = lazy(() => import('./components/PostPage').then((m) => ({ defau
 const SectionPage = lazy(() => import('./components/PostPage').then((m) => ({ default: m.SectionPage })));
 
 const CACHE_KEY = 'expyq-cache-v1';
-const EMPTY = { categories: [], exams: [], papers: [], sections: [], posts: [] };
-const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || EMPTY; } catch { return EMPTY; } };
+const EMPTY = { categories: [], exams: [], papers: [], sections: [], posts: [], settings: {} };
+const readCache = () => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(CACHE_KEY)) }; } catch { return EMPTY; } };
 
 function Header({ t, lang, setLang, savedCount }) {
   return <header className="topbar">

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { api, errorText } from '../lib/api';
 
 const DEFAULT_LINKS = [{ label: 'Apply Online', url: '' }, { label: 'Download Official Notification', url: '' }, { label: 'Official Website', url: '' }];
-const EMPTY = { title: '', title_hi: '', short_info: '', details: '', important_dates: '', application_fee: '', age_limit: '', vacancy: '', eligibility: '', exam_id: '' };
+const EMPTY = { title: '', title_hi: '', short_info: '', details: '', important_dates: '', application_fee: '', age_limit: '', vacancy: '', eligibility: '', exam_id: '', highlight: false };
 const BOXES = [['important_dates', 'Important dates'], ['application_fee', 'Application fee'], ['age_limit', 'Age limit'], ['vacancy', 'Vacancy details'], ['eligibility', 'Eligibility']];
 
 export function PostEditor({ postId, sectionId, data, refresh, onSelect }) {
@@ -35,7 +35,7 @@ export function PostEditor({ postId, sectionId, data, refresh, onSelect }) {
     <label className="field-label">Short information<textarea rows={2} value={form.short_info} onChange={set('short_info')} data-testid="post-short-input" /></label>
     <label className="field-label">Full details (shown at the top of the page)<textarea rows={6} value={form.details} onChange={set('details')} data-testid="post-details-input" /></label>
     <div className="two">{BOXES.map(([k, label]) => <label className="field-label" key={k}>{label}<textarea rows={3} value={form[k]} onChange={set(k)} data-testid={`post-${k}-input`} /></label>)}</div>
-    <div className="link-editor" data-testid="post-links-editor"><h4>Important links (empty rows are skipped)</h4>
+    <div className="link-editor" data-testid="post-links-editor"><label className="check-row"><input type="checkbox" checked={!!form.highlight} onChange={(e) => setForm({ ...form, highlight: e.target.checked })} data-testid="post-highlight-checkbox" />Show as a colourful highlight tile at the top of the home page</label><h4>Important links (empty rows are skipped)</h4>
       {form.links.map((l, i) => <div className="link-row" key={i}>
         <input placeholder="Label e.g. Apply Online" value={l.label} onChange={(e) => setLink(i, 'label', e.target.value)} data-testid={`post-link-label-${i}`} />
         <input type="url" placeholder="https://..." value={l.url} onChange={(e) => setLink(i, 'url', e.target.value)} data-testid={`post-link-url-${i}`} />

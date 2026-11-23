@@ -232,6 +232,7 @@ class PostIn(BaseModel):
     vacancy: str = ''
     eligibility: str = ''
     exam_id: str = ''
+    highlight: bool = False
     links: List[PostLink] = []
 
 
@@ -463,7 +464,7 @@ async def delete_section(item_id: str, _=Depends(require_admin)):
     return {'ok': True}
 
 
-POST_LIST_FIELDS = {'_id': 0, 'id': 1, 'section_id': 1, 'title': 1, 'title_hi': 1, 'short_info': 1, 'exam_id': 1, 'created_at': 1, 'updated_at': 1}
+POST_LIST_FIELDS = {'_id': 0, 'id': 1, 'section_id': 1, 'title': 1, 'title_hi': 1, 'short_info': 1, 'exam_id': 1, 'highlight': 1, 'created_at': 1, 'updated_at': 1}
 
 
 @api.get('/posts')
@@ -511,10 +512,29 @@ async def delete_post(item_id: str, _=Depends(require_admin)):
     return {'ok': True}
 
 
+class SiteSettings(BaseModel):
+    whatsapp_url: str = ''
+    telegram_url: str = ''
+
+
+@api.get('/settings', response_model=SiteSettings)
+async def get_settings():
+    return await db.settings.find_one({'key': 'site'}, {'_id': 0}) or {}
+
+
+@api.put('/settings', response_model=SiteSettings)
+async def update_settings(payload: SiteSettings, _=Depends(require_admin)):
+    for name, url in payload.model_dump().items():
+        if url and not re.match(r'^https?://', url.strip()):
+            raise HTTPException(400, f'{name.split("_")[0].title()} link must start with https://')
+    await db.settings.update_one({'key': 'site'}, {'$set': {k: v.strip() for k, v in payload.model_dump().items()}}, upsert=True)
+    return payload
+
+
 @api.get('/bootstrap')
 async def bootstrap():
-    cats, exs, paps, secs, psts = await asyncio.gather(categories(), exams(None), papers(None, None, None), sections(), posts(None))
-    return {'categories': cats, 'exams': exs, 'papers': paps, 'sections': secs, 'posts': psts}
+    cats, exs, paps, secs, psts, sett = await asyncio.gather(categories(), exams(None), papers(None, None, None), sections(), posts(None), get_settings())
+    return {'categories': cats, 'exams': exs, 'papers': paps, 'sections': secs, 'posts': psts, 'settings': SiteSettings(**sett).model_dump()}
 
 
 app.include_router(api)
