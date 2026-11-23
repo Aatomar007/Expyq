@@ -728,20 +728,56 @@ async def update_paper(item_id: str, payload: PaperUpdate, _=Depends(require_adm
     return doc
 
 
+
 @api.get('/papers/{item_id}/file')
 async def paper_file(item_id: str, download: bool = False):
     doc = await db.papers.find_one({'id': item_id}, {'_id': 0})
-    if not doc or not doc.get('file_path'):
+
+    if not doc:
         raise HTTPException(404, 'File not found')
+
     try:
-        data = await asyncio.to_thread(get_object, doc['file_path'])
+        if doc.get('drive_file_id'):
+            credentials = await get_google_credentials()
+
+            data = await asyncio.to_thread(
+                download_drive_file,
+                credentials,
+                doc['drive_file_id']
+            )
+
+        elif doc.get('file_path'):
+            # Old uploaded files compatibility
+            data = await asyncio.to_thread(
+                get_object,
+                doc['file_path']
+            )
+
+        else:
+            raise HTTPException(404, 'File not found')
+
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f'Download failed: {e}')
-        raise HTTPException(502, 'Could not fetch file')
-    safe = re.sub(r'[^A-Za-z0-9._ -]+', '', f"{doc['title']} {doc['year']}").strip().replace(' ', '_') or 'paper'
+        logger.exception(f'Download failed: {e}')
+        raise HTTPException(502, 'Could not fetch PDF from storage')
+
+    safe = re.sub(
+        r'[^A-Za-z0-9._ -]+',
+        '',
+        f"{doc['title']} {doc['year']}"
+    ).strip().replace(' ', '_') or 'paper'
+
     disp = 'attachment' if download else 'inline'
-    return Response(content=data, media_type='application/pdf',
-                    headers={'Content-Disposition': f"{disp}; filename=\"{safe}.pdf\"; filename*=UTF-8''{quote(safe)}.pdf"})
+
+    return Response(
+        content=data,
+        media_type='application/pdf',
+        headers={
+            'Content-Disposition': f"{disp}; filename=\"{safe}.pdf\"; filename*=UTF-8''{quote(safe)}.pdf"
+        }
+    )
+
 
 
 @api.delete('/papers/{item_id}')
