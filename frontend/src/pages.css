@@ -146,6 +146,8 @@ a.category{text-decoration:none;color:inherit}
 @media(max-width:600px){.links-row{grid-template-columns:1fr}.links-row span{border-right:0}.link-row{grid-template-columns:1fr auto}.link-row input:first-child{grid-column:1/-1}}
 
 /* same layout on phone & laptop */
+.footer-admin{color:inherit;opacity:.35;text-decoration:none;margin-left:10px;font-size:10px}
+.footer-admin:hover{opacity:.8}
 .sr-cols,.cat-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .latest-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pinned-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}

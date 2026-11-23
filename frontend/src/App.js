@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, NavLink, Link } from 'react-router-dom';
-import { Bookmark, BookOpen, Settings2, Languages } from 'lucide-react';
+import { Bookmark, BookOpen, Languages } from 'lucide-react';
 import { Toaster } from 'sonner';
 import './App.css';
 import './table.css';
@@ -23,7 +23,6 @@ function Header({ t, lang, setLang, savedCount }) {
     <nav>
       <NavLink end to="/" data-testid="nav-library"><BookOpen size={16} /><span className="nav-label">{t.home}</span></NavLink>
       <NavLink to="/saved" data-testid="nav-saved"><Bookmark size={16} /><span className="nav-label">{t.saved}</span><b>{savedCount}</b></NavLink>
-      <NavLink to="/admin" data-testid="nav-admin"><Settings2 size={16} /><span className="nav-label">{t.admin}</span></NavLink>
       <button className="lang" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} data-testid="language-toggle"><Languages size={16} />{lang === 'en' ? 'हिंदी' : 'EN'}</button>
     </nav>
   </header>;
@@ -57,7 +56,7 @@ export default function App() {
       <Route path="/saved" element={<SavedPage {...props} />} />
       <Route path="/admin" element={<AdminRoute data={data} refresh={refresh} />} />
     </Routes></Suspense></main>
-    <footer>Built for focused preparation <span>•</span> Official papers, clearer revision</footer>
+    <footer>Built for focused preparation <span>•</span> Official papers, clearer revision <Link to="/admin" className="footer-admin" data-testid="nav-admin">admin</Link></footer>
     <Toaster position="top-right" richColors />
   </div></BrowserRouter>;
 }
