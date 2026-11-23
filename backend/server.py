@@ -686,13 +686,30 @@ async def create_paper(
         raise HTTPException(400, 'Empty file')
     if not data.startswith(b'%PDF'):
         raise HTTPException(400, 'Only PDF files are allowed')
-    path = f'{APP_NAME}/papers/{exam_id}/{uuid.uuid4()}.pdf'
-    try:
-        result = await asyncio.to_thread(put_object, path, data, 'application/pdf')
+        try:
+        credentials = await get_google_credentials()
+
+        result = await asyncio.to_thread(
+            upload_pdf_to_drive,
+            credentials,
+            data,
+            file.filename or 'paper.pdf'
+        )
+
     except Exception as e:
-        logger.error(f'Upload failed: {e}')
-        raise HTTPException(502, 'File upload failed, please try again')
-    obj = Paper(**base, file_path=result['path'], file_name=file.filename or 'paper.pdf', file_size=len(data))
+        logger.exception(f'Google Drive upload failed: {e}')
+        raise HTTPException(
+            502,
+            'Google Drive upload failed. Please check Drive connection.'
+        )
+
+    obj = Paper(
+        **base,
+        drive_file_id=result['id'],
+        file_name=result.get('name', file.filename or 'paper.pdf'),
+        file_size=int(result.get('size') or len(data))
+    )
+
     await db.papers.insert_one(obj.model_dump())
     return obj
 
