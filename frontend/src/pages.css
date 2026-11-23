@@ -145,3 +145,43 @@ a.category{text-decoration:none;color:inherit}
 .link-row button{border:1px solid var(--line);background:#fff;cursor:pointer;padding:9px;color:var(--muted)}
 @media(max-width:600px){.links-row{grid-template-columns:1fr}.links-row span{border-right:0}.link-row{grid-template-columns:1fr auto}.link-row input:first-child{grid-column:1/-1}}
 
+/* same layout on phone & laptop */
+.sr-cols,.cat-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.latest-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pinned-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sr-col li a,.cat-box li a{word-break:break-word}
+@media(max-width:1000px){.cat-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}.latest-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:800px) and (min-width:701px){.topbar{height:64px;padding:0 4%;flex-direction:row;align-items:center}nav{width:auto}}
+@media(max-width:700px){
+  .topbar{height:56px;padding:0 10px;flex-direction:row;align-items:center;gap:6px}
+  nav{width:auto;overflow:visible}
+  .brand{font-size:16px;gap:6px}.brand small{display:none}.brand-mark{width:26px;height:26px;font-size:14px}
+  .nav-label{display:none}
+  nav{gap:2px}.topbar nav a,.topbar nav button{padding:7px 8px}
+  .content{padding:14px 6px 40px}
+  .top-cols{padding-top:10px;padding-bottom:16px}
+  .sr-cols,.cat-boxes{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .pinned-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sr-col,.cat-box{border-width:1px}
+  .sr-col-head,.cat-box-head,.cat-box.is-pinned .cat-box-head{font-size:13px;padding:7px 3px;gap:3px}
+  .cat-box-head svg{display:none}
+  .sr-col ul,.cat-box ul{padding:7px 5px 7px 16px;gap:7px}
+  .sr-col li,.cat-box li{font-size:11px;line-height:1.35}
+  .cat-box li span{display:none}
+  .cat-box-empty{font-size:10px;padding:8px}
+  .cat-box-foot{font-size:8px;padding:5px 6px}
+  .sr-more{font-size:10px;padding:5px 6px 8px}
+  .latest-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .latest-tile{min-height:52px;padding:5px 3px;border-radius:2px}
+  .latest-tile strong{font-size:11px}.latest-tile span{font-size:9px}
+  .hero{padding:22px 12px 24px}
+  .hero h1{font-size:20px;letter-spacing:-.3px;margin-bottom:8px}
+  .hero-sub{font-size:12px;margin:0}
+  .hero-search{margin-top:14px;height:44px}
+  .pyq-section-title{font-size:19px;margin-bottom:12px}
+  .page-title{margin-bottom:14px}.page-title h2{font-size:22px}
+  .info-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .info-box h3{font-size:12px;padding:7px}.info-box div{font-size:11px;padding:8px}
+  .links-row{grid-template-columns:1fr 1fr}.links-row span{border-right:1px solid var(--line);font-size:12px;padding:10px 8px}.links-row a{font-size:12px;padding:10px 6px}
+}
+

@@ -511,6 +511,12 @@ async def delete_post(item_id: str, _=Depends(require_admin)):
     return {'ok': True}
 
 
+@api.get('/bootstrap')
+async def bootstrap():
+    cats, exs, paps, secs, psts = await asyncio.gather(categories(), exams(None), papers(None, None, None), sections(), posts(None))
+    return {'categories': cats, 'exams': exs, 'papers': paps, 'sections': secs, 'posts': psts}
+
+
 app.include_router(api)
 app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=['*'], allow_headers=['*'])
 
@@ -519,6 +525,8 @@ app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.env
 async def startup():
     await db.users.create_index('email', unique=True)
     await db.login_attempts.create_index('identifier')
+    for coll, field in [('papers', 'exam_id'), ('papers', 'created_at'), ('exams', 'category_id'), ('posts', 'section_id'), ('posts', 'created_at'), ('categories', 'id'), ('exams', 'id'), ('papers', 'id'), ('posts', 'id')]:
+        await db[coll].create_index(field)
     await ensure_categories()
     email = os.environ['ADMIN_EMAIL'].lower()
     if not await db.users.find_one({'email': email}):
