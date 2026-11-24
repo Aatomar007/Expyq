@@ -25,20 +25,20 @@ export const driveId = (url = '') =>
    [])[1];
 
 export function fileUrl(p, download = false) {
-  if (p.file_path) {
+  if (p.file_path || p.drive_file_id) {
     return `${API}/papers/${p.id}/file${download ? '?download=true' : ''}`;
   }
 
-  const id = driveId(p.official_url);
-  if (!id) return p.official_url;
+  const id = driveId(p.drive_url || p.official_url);
+  if (!id) return p.drive_url || p.official_url;
 
   return download
-    ? `https://drive.google.com/uc?export=download&id=${id}`
-    : `https://drive.google.com/file/d/${id}/view`;
+    ? `${API}/papers/${p.id}/file?download=true`
+    : `${API}/papers/${p.id}/file`;
 }
 
-export const canDownload = (p) =>
-  Boolean(p.file_path || driveId(p.official_url));
+export const canDownload = p =>
+  Boolean(p.file_path || p.drive_file_id || driveId(p.drive_url || p.official_url));
 
 export function errorText(err) {
   const d = err?.response?.data?.detail;
