@@ -912,7 +912,11 @@ async def startup():
     if not await db.users.find_one({'email': email}):
         await db.users.insert_one({'id': str(uuid.uuid4()), 'email': email, 'password_hash': hash_password(os.environ['ADMIN_PASSWORD']), 'name': 'Admin', 'role': 'admin', 'created_at': now_iso()})
     try:
-        await asyncio.to_thread(init_storage)
+        try:
+    await asyncio.to_thread(init_storage)
+    logger.info('Storage initialized')
+except Exception as e:
+    logger.error(f'Storage init failed: {e}')
         logger.info('Storage initialized')
     except Exception as e:
         logger.error(f'Storage init failed: {e}')
