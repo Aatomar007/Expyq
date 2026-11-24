@@ -6,20 +6,148 @@ import { PageTitle } from './Pages';
 import { ExamManager } from './ExamManager';
 import { PostsAdmin } from './PostsAdmin';
 
+
 function SettingsForm({ settings, refresh }) {
-  const [form, setForm] = useState({ whatsapp_url: settings?.whatsapp_url || '', telegram_url: settings?.telegram_url || '' });
+  const [form, setForm] = useState({
+    whatsapp_url: settings?.whatsapp_url || '',
+    telegram_url: settings?.telegram_url || ''
+  });
+
+  const [driveConnected, setDriveConnected] = useState(false);
+  const [driveLoading, setDriveLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+
+  const checkDrive = async () => {
+    setDriveLoading(true);
+    try {
+      const { data } = await api.get('/google-drive/status');
+      setDriveConnected(data.connected);
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setDriveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    checkDrive();
+  }, []);
+
+  const connectDrive = async () => {
+    setConnecting(true);
+    try {
+      const { data } = await api.get('/google-drive/connect');
+
+      if (!data.auth_url) {
+        throw new Error('Google authorization URL not received');
+      }
+
+      window.location.assign(data.auth_url);
+    } catch (err) {
+      toast.error(errorText(err));
+      setConnecting(false);
+    }
+  };
+
   const save = async (e) => {
     e.preventDefault();
-    try { await api.put('/settings', form); toast.success('Settings saved'); refresh(); } catch (err) { toast.error(errorText(err)); }
+    try {
+      await api.put('/settings', form);
+      toast.success('Settings saved');
+      refresh();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
-  return <form className="panel" onSubmit={save} data-testid="settings-form" style={{ maxWidth: 640 }}>
-    <div className="panel-head"><h3>Join buttons on top of home page</h3></div>
-    <p className="muted">Leave a box empty to hide that button.</p>
-    <label className="field-label">WhatsApp channel / group link<input type="url" placeholder="https://whatsapp.com/channel/..." value={form.whatsapp_url} onChange={(e) => setForm({ ...form, whatsapp_url: e.target.value })} data-testid="settings-whatsapp-input" /></label>
-    <label className="field-label">Telegram channel link<input type="url" placeholder="https://t.me/..." value={form.telegram_url} onChange={(e) => setForm({ ...form, telegram_url: e.target.value })} data-testid="settings-telegram-input" /></label>
-    <button className="submit" data-testid="save-settings-button">Save</button>
-  </form>;
+
+  return <>
+    <div className="panel" style={{ maxWidth: 640, marginBottom: 20 }}>
+      <div className="panel-head">
+        <h3>Google Drive Integration</h3>
+      </div>
+
+      <p className="muted">
+        Automatically upload PDF papers to your connected Google Drive.
+      </p>
+
+      <p>
+        Status: {
+          driveLoading
+            ? 'Checking...'
+            : driveConnected
+              ? 'Connected'
+              : 'Not connected'
+        }
+      </p>
+
+      <div className="row-btns">
+        <button
+          type="button"
+          className="submit"
+          onClick={connectDrive}
+          disabled={connecting || driveLoading}
+        >
+          {connecting
+            ? 'Connecting...'
+            : driveConnected
+              ? 'Reconnect Google Drive'
+              : 'Connect Google Drive'}
+        </button>
+
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={checkDrive}
+          disabled={driveLoading}
+        >
+          Refresh status
+        </button>
+      </div>
+    </div>
+
+    <form
+      className="panel"
+      onSubmit={save}
+      data-testid="settings-form"
+      style={{ maxWidth: 640 }}
+    >
+      <div className="panel-head">
+        <h3>Join buttons on top of home page</h3>
+      </div>
+
+      <p className="muted">
+        Leave a box empty to hide that button.
+      </p>
+
+      <label className="field-label">
+        WhatsApp channel / group link
+        <input
+          type="url"
+          placeholder="https://whatsapp.com/channel/..."
+          value={form.whatsapp_url}
+          onChange={(e) =>
+            setForm({ ...form, whatsapp_url: e.target.value })
+          }
+        />
+      </label>
+
+      <label className="field-label">
+        Telegram channel link
+        <input
+          type="url"
+          placeholder="https://t.me/..."
+          value={form.telegram_url}
+          onChange={(e) =>
+            setForm({ ...form, telegram_url: e.target.value })
+          }
+        />
+      </label>
+
+      <button className="submit">Save</button>
+    </form>
+  </>;
 }
+
 
 export function AdminPanel({ data, refresh, onLogout }) {
   const [tab, setTab] = useState('posts');
