@@ -202,11 +202,15 @@ async def get_google_credentials():
         )
 
 
+
 def upload_pdf_to_drive(credentials, data: bytes, filename: str):
     folder_id = os.environ.get('GOOGLE_DRIVE_FOLDER_ID')
 
     if not folder_id:
-        raise Exception('GOOGLE_DRIVE_FOLDER_ID is missing')
+        raise RuntimeError('GOOGLE_DRIVE_FOLDER_ID is missing')
+
+    if not data or not data.startswith(b'%PDF'):
+        raise ValueError('Invalid or empty PDF file')
 
     service = build(
         'drive',
@@ -215,24 +219,34 @@ def upload_pdf_to_drive(credentials, data: bytes, filename: str):
         cache_discovery=False
     )
 
-    safe_filename = re.sub(r'[^\w.\- ]', '_', filename)
+    safe_filename = re.sub(
+        r'[^\w.\- ]',
+        '_',
+        filename or 'paper.pdf'
+    )
 
     media = MediaIoBaseUpload(
         io.BytesIO(data),
         mimetype='application/pdf',
-        resumable=True
+        resumable=True,
+        chunksize=5 * 1024 * 1024
     )
 
     result = service.files().create(
         body={
             'name': safe_filename,
+            'mimeType': 'application/pdf',
             'parents': [folder_id]
         },
         media_body=media,
-        fields='id,name,size,webViewLink'
+        fields='id,name,size,webViewLink,mimeType'
     ).execute()
 
+    if not result.get('id'):
+        raise RuntimeError('Google Drive did not return a file ID')
+
     return result
+
 
 
 def download_drive_file(credentials, file_id: str):
