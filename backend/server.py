@@ -737,6 +737,7 @@ async def create_paper(
     if not data.startswith(b'%PDF'):
         raise HTTPException(400, 'Only PDF files are allowed')
 
+    
     try:
         credentials = await get_google_credentials()
 
@@ -747,20 +748,20 @@ async def create_paper(
             file.filename or 'paper.pdf'
         )
 
-    
-except HTTPException:
-    raise
+    except HTTPException:
+        raise
 
-except Exception as e:
-    logger.exception(
-        'Google Drive upload failed: %s',
-        str(e)
-    )
+    except Exception as e:
+        logger.exception(
+            'Google Drive upload failed: %s',
+            str(e)
+        )
 
-    raise HTTPException(
-        status_code=502,
-        detail=f'Google Drive upload failed: {str(e)}'
-    )
+        raise HTTPException(
+            status_code=502,
+            detail=f'Google Drive upload failed: {str(e)}'
+        )
+
 
 
     obj = Paper(
