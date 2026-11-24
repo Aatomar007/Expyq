@@ -279,6 +279,7 @@ async def google_drive_status(user=Depends(require_admin)):
 }
 
 
+
 @api.get('/google-drive/connect')
 async def google_drive_connect(admin: dict = Depends(require_admin)):
     try:
@@ -299,25 +300,25 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
 
         flow = get_google_flow(state=state)
 
-auth_url, _ = flow.authorization_url(
-    access_type='offline',
-    include_granted_scopes='true',
-    prompt='consent',
-    code_challenge_method='S256'
-)
+        auth_url, _ = flow.authorization_url(
+            access_type='offline',
+            include_granted_scopes='true',
+            prompt='consent',
+            code_challenge_method='S256'
+        )
 
-await db.google_drive_states.update_one(
-    {'nonce': nonce},
-    {
-        '$set': {
-            'nonce': nonce,
-            'admin_id': admin['id'],
-            'code_verifier': flow.code_verifier,
-            'created_at': now_iso()
-        }
-    },
-    upsert=True
-)
+        await db.google_drive_states.update_one(
+            {'nonce': nonce},
+            {
+                '$set': {
+                    'nonce': nonce,
+                    'admin_id': admin['id'],
+                    'code_verifier': flow.code_verifier,
+                    'created_at': now_iso()
+                }
+            },
+            upsert=True
+        )
 
         return {'auth_url': auth_url}
 
