@@ -316,6 +316,7 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
 
 
 
+
 @api.get('/google-drive/callback', response_class=HTMLResponse)
 async def google_drive_callback(
     code: Optional[str] = None,
@@ -324,12 +325,15 @@ async def google_drive_callback(
 ):
     if error:
         return HTMLResponse(
-            '<h2>Google Drive connection was cancelled or denied.</h2>',
+            '<h2>Google Drive permission was denied or cancelled.</h2>',
             status_code=400
         )
 
     if not code or not state:
-        raise HTTPException(400, 'Missing Google OAuth code or state')
+        return HTMLResponse(
+            '<h2>Missing Google OAuth code or state. Please reconnect.</h2>',
+            status_code=400
+        )
 
     try:
         payload = jwt.decode(
@@ -339,77 +343,58 @@ async def google_drive_callback(
         )
 
         if payload.get('purpose') != 'google_drive_connect':
-            raise HTTPException(400, 'Invalid OAuth state')
+            raise ValueError('Invalid OAuth purpose')
 
-        nonce = payload.get('nonce')
         admin_id = payload.get('admin_id')
+        nonce = payload.get('nonce')
 
-        if not nonce or not admin_id:
-            raise HTTPException(400, 'Invalid OAuth state')
-
-        saved_state = await db.google_drive_states.find_one_and_delete({
-            'nonce': nonce,
-            'admin_id': admin_id
-        })
-
-        if not saved_state:
-            raise HTTPException(
-                400,
-                'OAuth state expired or already used'
-            )
+        if not admin_id or not nonce:
+            raise ValueError('Invalid OAuth state')
 
         flow = get_google_flow(state=state)
 
-        await asyncio.to_thread(
-            flow.fetch_token,
-            code=code
-        )
-
-        credentials_json = flow.credentials.to_json()
+        await asyncio.to_thread(flow.fetch_token, code=code)
 
         encrypted_token = encrypt_google_token(
-            credentials_json
+            flow.credentials.to_json()
         )
 
         await db.google_drive_auth.update_one(
             {'key': 'primary'},
-            {
-                '$set': {
-                    'key': 'primary',
-                    'admin_id': admin_id,
-                    'encrypted_token': encrypted_token,
-                    'connected_at': now_iso()
-                }
-            },
+            {'$set': {
+                'key': 'primary',
+                'admin_id': admin_id,
+                'encrypted_token': encrypted_token,
+                'connected_at': now_iso()
+            }},
             upsert=True
         )
 
         return HTMLResponse("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>ExPYQ Google Drive</title>
-        </head>
-        <body style="font-family:Arial;text-align:center;padding:50px">
-            <h2>Google Drive Connected Successfully!</h2>
-            <p>Your Google account has been connected to ExPYQ.</p>
-            <p>You can close this window and return to Admin Panel.</p>
-        </body>
-        </html>
+        <h2>Google Drive Connected Successfully!</h2>
+        <p>Your Google account is now connected to ExPYQ.</p>
+        <a href="https://expyq.in/admin">Open Admin Panel</a>
         """)
 
-    except HTTPException:
-        raise
+    except jwt.ExpiredSignatureError:
+        return HTMLResponse(
+            '<h2>Connection expired. Please connect again.</h2>',
+            status_code=400
+        )
 
     except jwt.InvalidTokenError:
-        raise HTTPException(400, 'Invalid or expired OAuth state')
+        return HTMLResponse(
+            '<h2>Invalid OAuth state. Please connect again.</h2>',
+            status_code=400
+        )
 
     except Exception:
         logger.exception('Google Drive OAuth callback failed')
-        raise HTTPException(
-            500,
-            'Google Drive connection failed'
+        return HTMLResponse(
+            '<h2>Google Drive connection failed. Check Render Logs.</h2>',
+            status_code=500
         )
+
 
 
 class LoginIn(BaseModel):
