@@ -499,6 +499,7 @@ class Paper(BaseModel):
     about: str = ''
     file_path: str = ''
     drive_file_id: str = ''
+    drive_url: str = ''
     file_name: str = ''
     file_size: int = 0
     official_url: str = ''
