@@ -1,4 +1,38 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-html{background:#f6f5f0}body{margin:0;-webkit-font-smoothing:antialiased}button,input,select{font-family:inherit}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(232,113,59,.35);outline-offset:2px}
+
+html {
+  background: #f6f5f0;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(232, 113, 59, .35);
+  outline-offset: 2px;
+}
+
+/* Previous Year Papers alignment fix */
+table td,
+table th {
+  vertical-align: top;
+}
+
+.paper-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
