@@ -365,9 +365,22 @@ async def google_drive_callback(
         if not admin_id or not nonce:
             raise ValueError('Invalid OAuth state')
 
-        flow = get_google_flow(state=state)
+        saved_state = await db.google_drive_states.find_one_and_delete({
+    'nonce': nonce,
+    'admin_id': admin_id
+})
 
-        await asyncio.to_thread(flow.fetch_token, code=code)
+if not saved_state or not saved_state.get('code_verifier'):
+    raise ValueError('OAuth code verifier missing or expired')
+
+flow = get_google_flow(state=state)
+
+flow.code_verifier = saved_state['code_verifier']
+
+await asyncio.to_thread(
+    flow.fetch_token,
+    code=code
+)
 
         encrypted_token = encrypt_google_token(
             flow.credentials.to_json()
