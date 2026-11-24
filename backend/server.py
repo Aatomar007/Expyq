@@ -330,8 +330,6 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
         )
 
 
-
-
 @api.get('/google-drive/callback', response_class=HTMLResponse)
 async def google_drive_callback(
     code: Optional[str] = None,
@@ -367,21 +365,21 @@ async def google_drive_callback(
             raise ValueError('Invalid OAuth state')
 
         saved_state = await db.google_drive_states.find_one_and_delete({
-    'nonce': nonce,
-    'admin_id': admin_id
-})
+            'nonce': nonce,
+            'admin_id': admin_id
+        })
 
-if not saved_state or not saved_state.get('code_verifier'):
-    raise ValueError('OAuth code verifier missing or expired')
+        if not saved_state or not saved_state.get('code_verifier'):
+            raise ValueError('OAuth code verifier missing or expired')
 
-flow = get_google_flow(state=state)
+        flow = get_google_flow(state=state)
 
-flow.code_verifier = saved_state['code_verifier']
+        flow.code_verifier = saved_state['code_verifier']
 
-await asyncio.to_thread(
-    flow.fetch_token,
-    code=code
-)
+        await asyncio.to_thread(
+            flow.fetch_token,
+            code=code
+        )
 
         encrypted_token = encrypt_google_token(
             flow.credentials.to_json()
@@ -389,19 +387,26 @@ await asyncio.to_thread(
 
         await db.google_drive_auth.update_one(
             {'key': 'primary'},
-            {'$set': {
-                'key': 'primary',
-                'admin_id': admin_id,
-                'encrypted_token': encrypted_token,
-                'connected_at': now_iso()
-            }},
+            {
+                '$set': {
+                    'key': 'primary',
+                    'admin_id': admin_id,
+                    'encrypted_token': encrypted_token,
+                    'connected_at': now_iso()
+                }
+            },
             upsert=True
         )
 
         return HTMLResponse("""
-        <h2>Google Drive Connected Successfully!</h2>
-        <p>Your Google account is now connected to ExPYQ.</p>
-        <a href="https://expyq.in/admin">Open Admin Panel</a>
+        <!DOCTYPE html>
+        <html>
+        <body style="font-family:Arial;text-align:center;padding:50px">
+            <h2>Google Drive Connected Successfully!</h2>
+            <p>Your Google account is now connected to ExPYQ.</p>
+            <a href="https://expyq.in/admin">Open Admin Panel</a>
+        </body>
+        </html>
         """)
 
     except jwt.ExpiredSignatureError:
