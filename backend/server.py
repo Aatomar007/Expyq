@@ -927,25 +927,38 @@ app.include_router(api)
 app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=['*'], allow_headers=['*'])
 
 
+
 @app.on_event('startup')
 async def startup():
     await db.users.create_index('email', unique=True)
     await db.login_attempts.create_index('identifier')
-    for coll, field in [('papers', 'exam_id'), ('papers', 'created_at'), ('exams', 'category_id'), ('posts', 'section_id'), ('posts', 'created_at'), ('categories', 'id'), ('exams', 'id'), ('papers', 'id'), ('posts', 'id')]:
+
+    for coll, field in [
+        ('papers', 'exam_id'),
+        ('papers', 'created_at'),
+        ('exams', 'category_id'),
+        ('posts', 'section_id'),
+        ('posts', 'created_at'),
+        ('categories', 'id'),
+        ('exams', 'id'),
+        ('papers', 'id'),
+        ('posts', 'id')
+    ]:
         await db[coll].create_index(field)
+
     await ensure_categories()
+
     email = os.environ['ADMIN_EMAIL'].lower()
+
     if not await db.users.find_one({'email': email}):
-        await db.users.insert_one({'id': str(uuid.uuid4()), 'email': email, 'password_hash': hash_password(os.environ['ADMIN_PASSWORD']), 'name': 'Admin', 'role': 'admin', 'created_at': now_iso()})
-    try:
-        try:
-    await asyncio.to_thread(init_storage)
-    logger.info('Storage initialized')
-except Exception as e:
-    logger.error(f'Storage init failed: {e}')
-        logger.info('Storage initialized')
-    except Exception as e:
-        logger.error(f'Storage init failed: {e}')
+        await db.users.insert_one({
+            'id': str(uuid.uuid4()),
+            'email': email,
+            'password_hash': hash_password(os.environ['ADMIN_PASSWORD']),
+            'name': 'Admin',
+            'role': 'admin',
+            'created_at': now_iso()
+        })
 
 
 @app.on_event('shutdown')
