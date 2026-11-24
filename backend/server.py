@@ -253,6 +253,16 @@ def download_drive_file(credentials, file_id: str):
 
     return output.getvalue()
 
+@api.get('/google-drive/status')
+async def google_drive_status(user=Depends(require_admin)):
+    record = await db.google_drive_auth.find_one(
+        {'key': 'primary'},
+        {'_id': 0, 'key': 1}
+    )
+
+    return {
+        'connected': bool(record)
+    }
 
 @api.get('/google-drive/connect')
 async def google_drive_connect(admin: dict = Depends(require_admin)):
