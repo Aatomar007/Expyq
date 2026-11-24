@@ -678,25 +678,51 @@ def check_drive_url(url: str) -> str:
 
 @api.post('/papers', response_model=Paper)
 async def create_paper(
-    exam_id: str = Form(...), title: str = Form(...), year: int = Form(...),
-    subject: str = Form('General'), language: str = Form('English'), about: str = Form(''),
-    drive_url: str = Form(''), file: Optional[UploadFile] = File(None), _=Depends(require_admin),
+    exam_id: str = Form(...),
+    title: str = Form(...),
+    year: int = Form(...),
+    subject: str = Form('General'),
+    language: str = Form('English'),
+    about: str = Form(''),
+    drive_url: str = Form(''),
+    file: Optional[UploadFile] = File(None),
+    _=Depends(require_admin),
 ):
     if not await db.exams.find_one({'id': exam_id}):
         raise HTTPException(404, 'Exam not found')
-    base = dict(exam_id=exam_id, title=title, year=year, subject=subject or 'General', language=language or 'English', about=about)
+
+    base = dict(
+        exam_id=exam_id,
+        title=title,
+        year=year,
+        subject=subject or 'General',
+        language=language or 'English',
+        about=about
+    )
+
     if drive_url.strip():
-        obj = Paper(**base, official_url=check_drive_url(drive_url))
+        obj = Paper(
+            **base,
+            official_url=check_drive_url(drive_url)
+        )
         await db.papers.insert_one(obj.model_dump())
         return obj
+
     if not file:
-        raise HTTPException(400, 'Add a Google Drive link or choose a PDF file')
+        raise HTTPException(
+            400,
+            'Add a Google Drive link or choose a PDF file'
+        )
+
     data = await file.read()
+
     if len(data) == 0:
         raise HTTPException(400, 'Empty file')
+
     if not data.startswith(b'%PDF'):
         raise HTTPException(400, 'Only PDF files are allowed')
-        try:
+
+    try:
         credentials = await get_google_credentials()
 
         result = await asyncio.to_thread(
