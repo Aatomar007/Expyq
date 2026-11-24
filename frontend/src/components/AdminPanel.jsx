@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, Trash2, LogOut, Pencil, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorText } from '../lib/api';
