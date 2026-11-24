@@ -275,8 +275,8 @@ async def google_drive_status(user=Depends(require_admin)):
     )
 
     return {
-        'connected': bool(record)
-    }
+    'connected': bool(record and record.get('encrypted_token'))
+}
 
 
 @api.get('/google-drive/connect')
