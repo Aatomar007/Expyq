@@ -278,6 +278,7 @@ async def google_drive_status(user=Depends(require_admin)):
         'connected': bool(record)
     }
 
+
 @api.get('/google-drive/connect')
 async def google_drive_connect(admin: dict = Depends(require_admin)):
     try:
@@ -287,7 +288,7 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
             'purpose': 'google_drive_connect',
             'admin_id': admin['id'],
             'nonce': nonce,
-            'exp': datetime.now(timezone.utc) + timedelta(minutes=10)
+            'exp': datetime.now(timezone.utc) + timedelta(minutes=15)
         }
 
         state = jwt.encode(
@@ -295,12 +296,6 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
             os.environ['JWT_SECRET'],
             algorithm=JWT_ALGORITHM
         )
-
-        await db.google_drive_states.insert_one({
-            'nonce': nonce,
-            'admin_id': admin['id'],
-            'created_at': now_iso()
-        })
 
         flow = get_google_flow(state=state)
 
@@ -312,12 +307,13 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
 
         return {'auth_url': auth_url}
 
-    except Exception as e:
+    except Exception:
         logger.exception('Google Drive connection start failed')
         raise HTTPException(
-            500,
-            'Could not start Google Drive connection'
+            status_code=500,
+            detail='Could not start Google Drive connection'
         )
+
 
 
 @api.get('/google-drive/callback', response_class=HTMLResponse)
