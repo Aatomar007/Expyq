@@ -764,11 +764,12 @@ except Exception as e:
 
 
     obj = Paper(
-        **base,
-        drive_file_id=result['id'],
-        file_name=result.get('name', file.filename or 'paper.pdf'),
-        file_size=int(result.get('size') or len(data))
-    )
+    **base,
+    drive_file_id=result['id'],
+    drive_url=result.get('webViewLink', ''),
+    file_name=result.get('name', file.filename or 'paper.pdf'),
+    file_size=int(result.get('size') or len(data))
+)
 
     await db.papers.insert_one(obj.model_dump())
     return obj
