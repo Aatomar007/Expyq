@@ -746,12 +746,21 @@ async def create_paper(
             file.filename or 'paper.pdf'
         )
 
-    except Exception as e:
-        logger.exception(f'Google Drive upload failed: {e}')
-        raise HTTPException(
-            502,
-            'Google Drive upload failed. Please check Drive connection.'
-        )
+    
+except HTTPException:
+    raise
+
+except Exception as e:
+    logger.exception(
+        'Google Drive upload failed: %s',
+        str(e)
+    )
+
+    raise HTTPException(
+        status_code=502,
+        detail=f'Google Drive upload failed: {str(e)}'
+    )
+
 
     obj = Paper(
         **base,
