@@ -19,9 +19,8 @@ export function useSeo(title, description) {
   }, [title, description]);
 }
 
-
-export function useBreadcrumbSchema(items) {
-  const json = JSON.stringify(items);
+export function useBreadcrumbSchema(items = []) {
+  const json = JSON.stringify(items || []);
 
   useEffect(() => {
     const breadcrumbItems = JSON.parse(json);
