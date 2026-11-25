@@ -129,6 +129,22 @@ export function ExamPage({ data, lang, t, saved, toggleSave }) {
   const list = all.filter((p) => (!year || p.year === Number(year)) && matches(p, query));
   const about = pick(lang, exam, 'about');
   useSeo(`${exam?.name || 'Exam'} Previous Year Question Papers PDF Download – ExPYQ`, (exam?.about || exam?.description || `Download ${exam?.name || ''} previous year question papers PDF.`).slice(0, 160));
+ useBreadcrumbSchema(
+  exam
+    ? [
+        { name: 'Home', path: '/' },
+        {
+          name: pick(lang, cat, 'name') || 'Category',
+          path: cat ? `/category/${cat.id}` : '/'
+        },
+        {
+          name: pick(lang, exam, 'name'),
+          path: `/exam/${id}`
+        }
+      ]
+    : []
+);
+  
   if (!exam) return <section className="content"><Empty title="Exam not found" /></section>;
   return <section className="content">
     <button className="back" onClick={() => navigate(cat ? `/category/${cat.id}` : '/')} data-testid="back-to-category"><ArrowLeft size={16} />{cat ? pick(lang, cat, 'name') : t.back}</button>
