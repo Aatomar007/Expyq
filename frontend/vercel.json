@@ -1,0 +1,9 @@
+
+{
+  "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://expyq-iyeh.onrender.com/api/sitemap.xml"
+    }
+  ]
+}
