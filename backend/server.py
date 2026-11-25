@@ -607,15 +607,15 @@ async def sitemap(request: Request):
     urls += [(f"{base}/exam/{e['id']}", (latest.get(e['id']) or e['created_at'])[:10]) async for e in db.exams.find({}, {'id': 1, 'created_at': 1})]
     urls += [(f"{base}/post/{p['id']}", p['updated_at'][:10]) async for p in db.posts.find({}, {'id': 1, 'updated_at': 1})]
     body = '\n'.join(
-    f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>'
-    for u, d in urls
-)
+        f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>'
+        for u, d in urls
+    )
 
-xml = f'''<?xml version="1.0" encoding="UTF-8"?>
+    xml = f'''<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {body}
 </urlset>'''
-    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
+
     return Response(content=xml, media_type='application/xml')
 
 
