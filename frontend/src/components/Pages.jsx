@@ -106,6 +106,14 @@ export function CategoryPage({ data, lang, t }) {
   const cat = data.categories.find((c) => c.id === id);
   const exams = data.exams.filter((e) => e.category_id === id);
   useSeo(`${cat?.name || 'Category'} Previous Year Papers PDF – ExPYQ`, `Download previous year papers of ${exams.map((e) => e.name).join(', ') || cat?.name || ''}.`);
+  useBreadcrumbSchema(
+  cat
+    ? [
+        { name: 'Home', path: '/' },
+        { name: pick(lang, cat, 'name'), path: `/category/${id}` }
+      ]
+    : []
+);
   if (!cat) return <section className="content"><Empty title="Category not found" /></section>;
   return <section className="content">
     <Link className="back" to="/" data-testid="back-to-home"><ArrowLeft size={16} />{t.back}</Link>
