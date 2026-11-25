@@ -19,6 +19,41 @@ export function useSeo(title, description) {
   }, [title, description]);
 }
 
+export function useBreadcrumbSchema(items) {
+  const json = JSON.stringify(items);
+
+  useEffect(() => {
+    if (!items.length) return;
+
+    const schema = {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": items.map((item, index) => ({
+        "@type": "ListItem",
+        "position": index + 1,
+        "name": item.name,
+        "item": window.location.origin + item.path
+      }))
+    };
+
+    let script = document.getElementById("breadcrumb-schema");
+
+    if (!script) {
+      script = document.createElement("script");
+      script.id = "breadcrumb-schema";
+      script.type = "application/ld+json";
+      document.head.appendChild(script);
+    }
+
+    script.textContent = JSON.stringify(schema);
+
+    return () => {
+      script.remove();
+    };
+  }, [json]);
+}
+
+
 export function Home({ data, lang, t, saved, toggleSave }) {
   const [query, setQuery] = useState('');
   useSeo('ExPYQ – Official Previous Year Question Papers PDF', 'Download official previous year question papers PDF of SSC, UPSC, Teaching, Banking, Railways and State exams in Hindi & English.');
