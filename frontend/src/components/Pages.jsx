@@ -19,16 +19,19 @@ export function useSeo(title, description) {
   }, [title, description]);
 }
 
+
 export function useBreadcrumbSchema(items) {
   const json = JSON.stringify(items);
 
   useEffect(() => {
-    if (!items.length) return;
+    const breadcrumbItems = JSON.parse(json);
+
+    if (!breadcrumbItems.length) return;
 
     const schema = {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
-      "itemListElement": items.map((item, index) => ({
+      "itemListElement": breadcrumbItems.map((item, index) => ({
         "@type": "ListItem",
         "position": index + 1,
         "name": item.name,
@@ -52,6 +55,7 @@ export function useBreadcrumbSchema(items) {
     };
   }, [json]);
 }
+
 
 
 export function Home({ data, lang, t, saved, toggleSave }) {
