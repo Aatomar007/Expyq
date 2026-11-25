@@ -606,6 +606,10 @@ async def sitemap(request: Request):
     latest = {p['_id']: p['last'] async for p in db.papers.aggregate([{'$group': {'_id': '$exam_id', 'last': {'$max': '$created_at'}}}])}
     urls += [(f"{base}/exam/{e['id']}", (latest.get(e['id']) or e['created_at'])[:10]) async for e in db.exams.find({}, {'id': 1, 'created_at': 1})]
     urls += [(f"{base}/post/{p['id']}", p['updated_at'][:10]) async for p in db.posts.find({}, {'id': 1, 'updated_at': 1})]
+    urls += [
+    (f"{base}/section/{s['id']}", s['created_at'][:10])
+    async for s in db.sections.find({}, {'id': 1, 'created_at': 1})
+]
     body = '\n'.join(
         f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>'
         for u, d in urls
