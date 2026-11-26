@@ -14,14 +14,18 @@ const PostPage = lazy(() => import('./components/PostPage').then((m) => ({ defau
 const SectionPage = lazy(() => import('./components/PostPage').then((m) => ({ default: m.SectionPage })));
 
 
+
 function DynamicCanonical() {
   const location = useLocation();
 
   useEffect(() => {
     const path = location.pathname.replace(/\/+$/, '') || '/';
-    const canonicalUrl = `https://www.expyq.in${path}`;
 
-    let canonical = document.querySelector('link[rel="canonical"]');
+    const noIndexPaths = ['/saved', '/admin'];
+
+    let canonical = document.querySelector(
+      'link[rel="canonical"]'
+    );
 
     if (!canonical) {
       canonical = document.createElement('link');
@@ -29,11 +33,38 @@ function DynamicCanonical() {
       document.head.appendChild(canonical);
     }
 
-    canonical.setAttribute('href', canonicalUrl);
+    const robots = document.querySelector(
+      'meta[name="robots"]'
+    );
+
+    if (noIndexPaths.includes(path)) {
+      if (robots) {
+        robots.setAttribute('content', 'noindex, follow');
+      } else {
+        const meta = document.createElement('meta');
+        meta.name = 'robots';
+        meta.content = 'noindex, follow';
+        document.head.appendChild(meta);
+      }
+
+      canonical.removeAttribute('href');
+      return;
+    }
+
+    if (robots) {
+      robots.remove();
+    }
+
+    canonical.setAttribute(
+      'href',
+      `https://www.expyq.in${path}`
+    );
+
   }, [location.pathname]);
 
   return null;
 }
+
 
 const CACHE_KEY = 'expyq-cache-v1';
 const EMPTY = { categories: [], exams: [], papers: [], sections: [], posts: [], settings: {} };
