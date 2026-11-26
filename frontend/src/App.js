@@ -13,6 +13,28 @@ const AdminRoute = lazy(() => import('./components/AdminRoute'));
 const PostPage = lazy(() => import('./components/PostPage').then((m) => ({ default: m.PostPage })));
 const SectionPage = lazy(() => import('./components/PostPage').then((m) => ({ default: m.SectionPage })));
 
+
+function DynamicCanonical() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const path = location.pathname.replace(/\/+$/, '') || '/';
+    const canonicalUrl = `https://www.expyq.in${path}`;
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+
+    canonical.setAttribute('href', canonicalUrl);
+  }, [location.pathname]);
+
+  return null;
+}
+
 const CACHE_KEY = 'expyq-cache-v1';
 const EMPTY = { categories: [], exams: [], papers: [], sections: [], posts: [], settings: {} };
 const readCache = () => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(CACHE_KEY)) }; } catch { return EMPTY; } };
