@@ -611,9 +611,12 @@ async def sitemap(request: Request):
     async for s in db.sections.find({}, {'id': 1, 'created_at': 1})
 ]
     body = '\n'.join(
-        f'<url><loc>{u}</loc><lastmod>{d}</lastmod></url>'
-        for u, d in urls
-    )
+    f"""  <url>
+    <loc>{u}</loc>
+    <lastmod>{d}</lastmod>
+  </url>"""
+    for u, d in urls
+)
 
     xml = f'''<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
