@@ -67,7 +67,9 @@ export default function App() {
   const toggleSave = (p) => setSaved((s) => (s.some((x) => x.id === p.id) ? s.filter((x) => x.id !== p.id) : [...s, p]));
   const props = { data, lang, t, saved, toggleSave };
 
-  return <BrowserRouter><div className="shell">
+  return <BrowserRouter>
+  <DynamicCanonical />
+  <div className="shell">
     <Header t={t} lang={lang} setLang={setLang} savedCount={saved.length} />
     <main><Suspense fallback={<section className="content"><p className="muted">Loading…</p></section>}><Routes>
       <Route path="/" element={<Home {...props} />} />
