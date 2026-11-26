@@ -34,7 +34,7 @@ export function useBreadcrumbSchema(items = []) {
         "@type": "ListItem",
         "position": index + 1,
         "name": item.name,
-        "item": window.location.origin + item.path
+        "item": `https://www.expyq.in${item.path}`
       }))
     };
 
