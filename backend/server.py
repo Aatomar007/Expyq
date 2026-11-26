@@ -600,7 +600,7 @@ async def ensure_categories():
 
 @api.get('/sitemap.xml')
 async def sitemap(request: Request):
-    base = "https://expyq.in"
+    base = "https://www.expyq.in"
     urls = [(f'{base}/', now_iso()[:10])]
     urls += [(f"{base}/category/{c['id']}", c['created_at'][:10]) async for c in db.categories.find({}, {'id': 1, 'created_at': 1})]
     latest = {p['_id']: p['last'] async for p in db.papers.aggregate([{'$group': {'_id': '$exam_id', 'last': {'$max': '$created_at'}}}])}
