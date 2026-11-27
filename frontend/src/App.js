@@ -147,6 +147,31 @@ const readCache = () => {
 };
 
 // --------------------------------------------------
+// Initial data
+// --------------------------------------------------
+
+function getInitialData() {
+  try {
+    const prerenderData =
+      window.__EXPYQ_PRERENDER_DATA__;
+
+    if (prerenderData) {
+      return {
+        ...EMPTY,
+        ...prerenderData
+      };
+    }
+  } catch (error) {
+    console.warn(
+      'Pre-render data unavailable:',
+      error
+    );
+  }
+
+  return readCache();
+}
+
+// --------------------------------------------------
 // Prevent duplicate Bootstrap requests
 // --------------------------------------------------
 
@@ -200,6 +225,7 @@ function Header({
           data-testid="nav-library"
         >
           <BookOpen size={16} />
+
           <span className="nav-label">
             {t.home}
           </span>
@@ -210,9 +236,11 @@ function Header({
           data-testid="nav-saved"
         >
           <Bookmark size={16} />
+
           <span className="nav-label">
             {t.saved}
           </span>
+
           <b>{savedCount}</b>
         </NavLink>
 
@@ -238,35 +266,62 @@ function Header({
 // --------------------------------------------------
 
 export default function App() {
-  const [lang, setLang] = useState(
-    () => localStorage.getItem('lang') || 'en'
-  );
+  // Keep the initial render deterministic.
+  const [lang, setLang] = useState('en');
 
-  const [data, setData] = useState(readCache);
+  const [data, setData] = useState(getInitialData);
+
   const dataRef = useRef(data);
 
-useEffect(() => {
-  dataRef.current = data;
-}, [data]);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
-  const [saved, setSaved] = useState(() => {
+  // User preferences are loaded after the initial render.
+  const [saved, setSaved] = useState([]);
+
+  const [preferencesReady, setPreferencesReady] =
+    useState(false);
+
+  // Pre-render readiness state.
+  const [dataLoaded, setDataLoaded] = useState(false);
+
+  const [loadingError, setLoadingError] =
+    useState(false);
+
+  const t = copy[lang] || copy.en;
+
+  // ------------------------------------------------
+  // Load user preferences
+  // ------------------------------------------------
+
+  useEffect(() => {
     try {
-      const value = JSON.parse(
+      const storedLang = localStorage.getItem('lang');
+
+      if (
+        storedLang === 'en' ||
+        storedLang === 'hi'
+      ) {
+        setLang(storedLang);
+      }
+
+      const storedSaved = JSON.parse(
         localStorage.getItem('saved-papers') || '[]'
       );
 
-      return Array.isArray(value) ? value : [];
-    } catch {
-      return [];
+      if (Array.isArray(storedSaved)) {
+        setSaved(storedSaved);
+      }
+    } catch (error) {
+      console.warn(
+        'Unable to load user preferences:',
+        error
+      );
+    } finally {
+      setPreferencesReady(true);
     }
-  });
-
-  // Pre-render readiness state
-  const [dataLoaded, setDataLoaded] = useState(false);
-
-  const [loadingError, setLoadingError] = useState(false);
-
-  const t = copy[lang] || copy.en;
+  }, []);
 
   // ------------------------------------------------
   // Bootstrap refresh
@@ -279,6 +334,8 @@ useEffect(() => {
       const d = await getBootstrapData();
 
       setData(d);
+
+      dataRef.current = d;
 
       try {
         localStorage.setItem(
@@ -314,12 +371,12 @@ useEffect(() => {
 
       // Cached data may still allow the website to work.
       if (
-  dataRef.current.categories.length ||
-  dataRef.current.exams.length ||
-  dataRef.current.papers.length
-) {
-  setDataLoaded(true);
-}
+        dataRef.current.categories.length ||
+        dataRef.current.exams.length ||
+        dataRef.current.papers.length
+      ) {
+        setDataLoaded(true);
+      }
 
       throw error;
     }
@@ -354,6 +411,8 @@ useEffect(() => {
   // ------------------------------------------------
 
   useEffect(() => {
+    if (!preferencesReady) return;
+
     try {
       localStorage.setItem(
         'saved-papers',
@@ -365,13 +424,15 @@ useEffect(() => {
         error
       );
     }
-  }, [saved]);
+  }, [saved, preferencesReady]);
 
   // ------------------------------------------------
   // Language persistence
   // ------------------------------------------------
 
   useEffect(() => {
+    if (!preferencesReady) return;
+
     try {
       localStorage.setItem('lang', lang);
     } catch (error) {
@@ -382,7 +443,7 @@ useEffect(() => {
     }
 
     document.documentElement.lang = lang;
-  }, [lang]);
+  }, [lang, preferencesReady]);
 
   // ------------------------------------------------
   // Toggle saved papers
