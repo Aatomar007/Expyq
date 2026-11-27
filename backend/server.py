@@ -1007,6 +1007,12 @@ async def startup():
         ('posts', 'id')
     ]:
         await db[coll].create_index(field)
+        await db.papers.create_index([('year', -1)])
+
+await db.papers.create_index([
+    ('exam_id', 1),
+    ('year', -1)
+])
 
     await ensure_categories()
 
