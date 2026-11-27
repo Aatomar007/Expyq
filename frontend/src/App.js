@@ -323,7 +323,7 @@ useEffect(() => {
 
       throw error;
     }
-  }, [data]);
+  }, []);
 
   // ------------------------------------------------
   // Initial data loading
