@@ -314,12 +314,12 @@ useEffect(() => {
 
       // Cached data may still allow the website to work.
       if (
-        data.categories.length ||
-        data.exams.length ||
-        data.papers.length
-      ) {
-        setDataLoaded(true);
-      }
+  dataRef.current.categories.length ||
+  dataRef.current.exams.length ||
+  dataRef.current.papers.length
+) {
+  setDataLoaded(true);
+}
 
       throw error;
     }
