@@ -103,12 +103,25 @@ export default function App() {
   const [data, setData] = useState(readCache);
   const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('saved-papers') || '[]'));
   const t = copy[lang];
-  const refresh = useCallback(async () => {
-    const { data: d } = await api.get('/bootstrap');
-    setData(d);
+  
+const refresh = useCallback(async () => {
+  const d = await getBootstrapData();
+
+  setData(d);
+
+  try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(d));
-    setSaved((s) => s.map((x) => d.papers.find((y) => y.id === x.id)).filter(Boolean));
-  }, []);
+  } catch (error) {
+    console.warn('Unable to save website cache:', error);
+  }
+
+  setSaved((s) =>
+    s.map((x) => d.papers.find((y) => y.id === x.id) || x)
+  );
+
+  return d;
+}, []);
+
   useEffect(() => { refresh().catch(console.error); }, [refresh]);
   useEffect(() => localStorage.setItem('saved-papers', JSON.stringify(saved)), [saved]);
   useEffect(() => { localStorage.setItem('lang', lang); document.documentElement.lang = lang; }, [lang]);
