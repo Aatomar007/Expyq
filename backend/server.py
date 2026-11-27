@@ -990,6 +990,7 @@ app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.env
 
 
 
+
 @app.on_event('startup')
 async def startup():
     await db.users.create_index('email', unique=True)
@@ -1007,13 +1008,15 @@ async def startup():
         ('posts', 'id')
     ]:
         await db[coll].create_index(field)
-        await db.papers.create_index([('year', -1)])
 
-await db.papers.create_index([
-    ('exam_id', 1),
-    ('year', -1)
-])
+    # Additional paper indexes
+    await db.papers.create_index([('year', -1)])
+    await db.papers.create_index([
+        ('exam_id', 1),
+        ('year', -1)
+    ])
 
+    # Initialize default categories and sections
     await ensure_categories()
 
     email = os.environ['ADMIN_EMAIL'].lower()
@@ -1032,4 +1035,5 @@ await db.papers.create_index([
 @app.on_event('shutdown')
 async def shutdown():
     client.close()
+
 
