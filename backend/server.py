@@ -28,6 +28,12 @@ logging.basicConfig(level=logging.INFO)
 client = AsyncIOMotorClient(os.environ['MONGO_URL'])
 db = client[os.environ['DB_NAME']]
 app = FastAPI()
+
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=1000
+)
+
 api = APIRouter(prefix='/api')
 
 JWT_ALGORITHM = 'HS256'
