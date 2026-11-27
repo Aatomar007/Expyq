@@ -101,7 +101,14 @@ function Header({ t, lang, setLang, savedCount }) {
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'en');
   const [data, setData] = useState(readCache);
-  const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('saved-papers') || '[]'));
+  const [saved, setSaved] = useState(() => {
+  try {
+    const value = JSON.parse(localStorage.getItem('saved-papers') || '[]');
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+});
   const t = copy[lang];
   
 const refresh = useCallback(async () => {
