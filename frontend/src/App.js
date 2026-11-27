@@ -70,6 +70,23 @@ const CACHE_KEY = 'expyq-cache-v1';
 const EMPTY = { categories: [], exams: [], papers: [], sections: [], posts: [], settings: {} };
 const readCache = () => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(CACHE_KEY)) }; } catch { return EMPTY; } };
 
+
+// Reuse an ongoing bootstrap request instead of starting another one
+let bootstrapPromise = null;
+
+function getBootstrapData() {
+  if (!bootstrapPromise) {
+    bootstrapPromise = api
+      .get('/bootstrap')
+      .then((response) => response.data)
+      .finally(() => {
+        bootstrapPromise = null;
+      });
+  }
+
+  return bootstrapPromise;
+}
+
 function Header({ t, lang, setLang, savedCount }) {
   return <header className="topbar">
     <Link className="brand" to="/" data-testid="brand-home"><span className="brand-mark">E</span><span>Ex<span>PYQ</span><small>OFFICIAL PAPER LIBRARY</small></span></Link>
