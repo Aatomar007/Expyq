@@ -243,6 +243,11 @@ export default function App() {
   );
 
   const [data, setData] = useState(readCache);
+  const dataRef = useRef(data);
+
+useEffect(() => {
+  dataRef.current = data;
+}, [data]);
 
   const [saved, setSaved] = useState(() => {
     try {
