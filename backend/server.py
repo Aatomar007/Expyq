@@ -1,47 +1,94 @@
+
 from dotenv import load_dotenv
 from pathlib import Path
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, UploadFile, File, Form
+import os
+import uuid
+import logging
+import re
+import bcrypt
+import jwt
+import requests
+import asyncio
+import json
+import io
+import html
+
+from urllib.parse import quote
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional
+
+from fastapi import (
+    FastAPI, APIRouter, HTTPException, Depends,
+    Request, UploadFile, File, Form
+)
 from fastapi.responses import Response, HTMLResponse
-from fastapi.responses import RedirectResponse
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
+
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional
-from datetime import datetime, timezone, timedelta
-from urllib.parse import quote
-import os, uuid, logging, re, bcrypt, jwt, requests, asyncio, json
+
 from cryptography.fernet import Fernet
 from google_auth_oauthlib.flow import Flow
-import io
-
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request as GoogleRequest
-
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseUpload, MediaIoBaseDownload
+from googleapiclient.http import (
+    MediaIoBaseUpload,
+    MediaIoBaseDownload
+)
+
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
+
 logger = logging.getLogger('server')
 logging.basicConfig(level=logging.INFO)
-client = AsyncIOMotorClient(os.environ['MONGO_URL'])
+
+client = AsyncIOMotorClient(
+    os.environ['MONGO_URL'],
+    serverSelectionTimeoutMS=10000
+)
+
 db = client[os.environ['DB_NAME']]
+
 app = FastAPI()
+api = APIRouter(prefix='/api')
 
 app.add_middleware(
     GZipMiddleware,
     minimum_size=1000
 )
 
-api = APIRouter(prefix='/api')
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=False,
+    allow_origins=os.environ.get(
+        'CORS_ORIGINS', '*'
+    ).split(','),
+    allow_methods=['*'],
+    allow_headers=['*']
+)
 
 JWT_ALGORITHM = 'HS256'
-STORAGE_BASE = (os.environ.get('INTEGRATION_PROXY_URL') or '').strip() or 'https://integrations.emergentagent.com'
-STORAGE_URL = STORAGE_BASE.rstrip('/') + '/objstore/api/v1/storage'
+
+STORAGE_BASE = (
+    os.environ.get('INTEGRATION_PROXY_URL') or ''
+).strip() or 'https://integrations.emergentagent.com'
+
+STORAGE_URL = (
+    STORAGE_BASE.rstrip('/') +
+    '/objstore/api/v1/storage'
+)
+
 APP_NAME = 'sarkari-pyq'
 storage_key = None
 
+SITE_URL = 'https://www.expyq.in'
 
 DEFAULT_CATEGORIES = [
     ('teaching', 'Teaching Exams', 'शिक्षण परीक्षाएं', 'Graduation / B.Ed'),
@@ -51,68 +98,161 @@ DEFAULT_CATEGORIES = [
     ('banking', 'Banking & Insurance', 'बैंकिंग और बीमा', 'Graduation'),
     ('railways', 'Railways (RRB)', 'रेलवे (आरआरबी)', '10th / 12th / Graduation'),
     ('defence', 'Defence & Police', 'रक्षा और पुलिस', '10th / 12th / Graduation'),
-    ('school', 'Intermediate & Highschool', 'इंटरमीडिएट और हाईस्कूल', '10th / 12th'),
+    ('school', 'Intermediate & Highschool', 'इंटरमीडिएट और हाईस्कूल', '10th / 12th')
 ]
 
-now_iso = lambda: datetime.now(timezone.utc).isoformat()
+DEFAULT_SECTIONS = [
+    ('Latest Jobs', 'नवीनतम नौकरियां'),
+    ('Results', 'रिजल्ट'),
+    ('Admit Cards', 'एडमिट कार्ड')
+]
 
 
-# ---------- storage ----------
-def init_storage(force: bool = False):
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+# --------------------------------------------------
+# STORAGE
+# --------------------------------------------------
+
+def init_storage(force=False):
     global storage_key
+
     if storage_key and not force:
         return storage_key
-    resp = requests.post(f'{STORAGE_URL}/init', json={'emergent_key': os.environ['EMERGENT_LLM_KEY']}, timeout=30)
-    resp.raise_for_status()
-    storage_key = resp.json()['storage_key']
+
+    response = requests.post(
+        f'{STORAGE_URL}/init',
+        json={
+            'emergent_key': os.environ['EMERGENT_LLM_KEY']
+        },
+        timeout=30
+    )
+
+    response.raise_for_status()
+    storage_key = response.json()['storage_key']
+
     return storage_key
 
 
-def put_object(path: str, data: bytes, content_type: str) -> dict:
-    resp = requests.put(f'{STORAGE_URL}/objects/{path}', headers={'X-Storage-Key': init_storage(), 'Content-Type': content_type}, data=data, timeout=180)
-    if resp.status_code == 404:
-        resp = requests.put(f'{STORAGE_URL}/objects/{path}', headers={'X-Storage-Key': init_storage(True), 'Content-Type': content_type}, data=data, timeout=180)
-    resp.raise_for_status()
-    return resp.json()
+def put_object(path: str, data: bytes, content_type: str):
+    response = requests.put(
+        f'{STORAGE_URL}/objects/{path}',
+        headers={
+            'X-Storage-Key': init_storage(),
+            'Content-Type': content_type
+        },
+        data=data,
+        timeout=180
+    )
+
+    if response.status_code == 404:
+        response = requests.put(
+            f'{STORAGE_URL}/objects/{path}',
+            headers={
+                'X-Storage-Key': init_storage(True),
+                'Content-Type': content_type
+            },
+            data=data,
+            timeout=180
+        )
+
+    response.raise_for_status()
+    return response.json()
 
 
 def get_object(path: str):
-    resp = requests.get(f'{STORAGE_URL}/objects/{path}', headers={'X-Storage-Key': init_storage()}, timeout=90)
-    resp.raise_for_status()
-    return resp.content
+    response = requests.get(
+        f'{STORAGE_URL}/objects/{path}',
+        headers={'X-Storage-Key': init_storage()},
+        timeout=90
+    )
+
+    response.raise_for_status()
+    return response.content
 
 
-# ---------- auth ----------
-def hash_password(p: str) -> str:
-    return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
+# --------------------------------------------------
+# AUTHENTICATION
+# --------------------------------------------------
+
+def hash_password(password: str):
+    return bcrypt.hashpw(
+        password.encode(),
+        bcrypt.gensalt()
+    ).decode()
 
 
-def verify_password(p: str, h: str) -> bool:
-    return bcrypt.checkpw(p.encode(), h.encode())
+def verify_password(password: str, password_hash: str):
+    try:
+        return bcrypt.checkpw(
+            password.encode(),
+            password_hash.encode()
+        )
+    except (ValueError, TypeError):
+        return False
 
 
-def create_token(user_id: str, email: str) -> str:
-    payload = {'sub': user_id, 'email': email, 'type': 'access', 'exp': datetime.now(timezone.utc) + timedelta(hours=12)}
-    return jwt.encode(payload, os.environ['JWT_SECRET'], algorithm=JWT_ALGORITHM)
+def create_token(user_id: str, email: str):
+    payload = {
+        'sub': user_id,
+        'email': email,
+        'type': 'access',
+        'exp': datetime.now(timezone.utc) + timedelta(hours=12)
+    }
+
+    return jwt.encode(
+        payload,
+        os.environ['JWT_SECRET'],
+        algorithm=JWT_ALGORITHM
+    )
 
 
-async def require_admin(request: Request) -> dict:
+async def require_admin(request: Request):
     header = request.headers.get('Authorization', '')
-    token = header[7:] if header.startswith('Bearer ') else None
+    token = (
+        header[7:]
+        if header.startswith('Bearer ')
+        else None
+    )
+
     if not token:
         raise HTTPException(401, 'Not authenticated')
+
     try:
-        payload = jwt.decode(token, os.environ['JWT_SECRET'], algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            os.environ['JWT_SECRET'],
+            algorithms=[JWT_ALGORITHM]
+        )
+
+        if payload.get('type') != 'access':
+            raise HTTPException(401, 'Invalid token')
+
     except jwt.ExpiredSignatureError:
-        raise HTTPException(401, 'Session expired, please log in again')
+        raise HTTPException(
+            401,
+            'Session expired, please log in again'
+        )
+
     except jwt.InvalidTokenError:
         raise HTTPException(401, 'Invalid token')
-    user = await db.users.find_one({'id': payload.get('sub')}, {'_id': 0, 'password_hash': 0})
+
+    user = await db.users.find_one(
+        {'id': payload.get('sub')},
+        {'_id': 0, 'password_hash': 0}
+    )
+
     if not user or user.get('role') != 'admin':
         raise HTTPException(403, 'Admin access required')
+
     return user
 
-# ---------- GOOGLE DRIVE OAUTH ----------
+
+# --------------------------------------------------
+# GOOGLE DRIVE OAUTH
+# --------------------------------------------------
 
 GOOGLE_SCOPES = [
     'https://www.googleapis.com/auth/drive'
@@ -125,7 +265,9 @@ def get_google_flow(state=None):
     redirect_uri = os.environ.get('GOOGLE_REDIRECT_URI')
 
     if not client_id or not client_secret or not redirect_uri:
-        raise RuntimeError('Google OAuth environment variables are missing')
+        raise RuntimeError(
+            'Google OAuth environment variables are missing'
+        )
 
     config = {
         'web': {
@@ -145,38 +287,48 @@ def get_google_flow(state=None):
     )
 
 
-def encrypt_google_token(token_json: str) -> str:
+def encrypt_google_token(token_json: str):
     key = os.environ.get('GOOGLE_TOKEN_ENCRYPTION_KEY')
 
     if not key:
-        raise RuntimeError('Google token encryption key is missing')
+        raise RuntimeError(
+            'Google token encryption key is missing'
+        )
 
     return Fernet(key.encode()).encrypt(
         token_json.encode()
     ).decode()
 
 
-def decrypt_google_token(encrypted_token: str) -> str:
+def decrypt_google_token(encrypted_token: str):
     key = os.environ.get('GOOGLE_TOKEN_ENCRYPTION_KEY')
 
     if not key:
-        raise RuntimeError('Google token encryption key is missing')
+        raise RuntimeError(
+            'Google token encryption key is missing'
+        )
 
     return Fernet(key.encode()).decrypt(
         encrypted_token.encode()
     ).decode()
 
+
 async def get_google_credentials():
-    record = await db.google_drive_auth.find_one({'key': 'primary'})
+    record = await db.google_drive_auth.find_one(
+        {'key': 'primary'}
+    )
 
     if not record or not record.get('encrypted_token'):
         raise HTTPException(
-            status_code=503,
-            detail='Google Drive is not connected. Please connect it first.'
+            503,
+            'Google Drive is not connected. Please connect it first.'
         )
 
     try:
-        token_json = decrypt_google_token(record['encrypted_token'])
+        token_json = decrypt_google_token(
+            record['encrypted_token']
+        )
+
         token_info = json.loads(token_json)
 
         credentials = Credentials.from_authorized_user_info(
@@ -190,7 +342,9 @@ async def get_google_credentials():
                 GoogleRequest()
             )
 
-            encrypted = encrypt_google_token(credentials.to_json())
+            encrypted = encrypt_google_token(
+                credentials.to_json()
+            )
 
             await db.google_drive_auth.update_one(
                 {'key': 'primary'},
@@ -201,20 +355,27 @@ async def get_google_credentials():
 
     except HTTPException:
         raise
-    except Exception as e:
+
+    except Exception:
         logger.exception('Google Drive credentials error')
+
         raise HTTPException(
-            status_code=503,
-            detail='Google Drive authentication failed. Please reconnect Google Drive.'
+            503,
+            'Google Drive authentication failed. Please reconnect Google Drive.'
         )
 
 
-
-def upload_pdf_to_drive(credentials, data: bytes, filename: str):
+def upload_pdf_to_drive(
+    credentials,
+    data: bytes,
+    filename: str
+):
     folder_id = os.environ.get('GOOGLE_DRIVE_FOLDER_ID')
 
     if not folder_id:
-        raise RuntimeError('GOOGLE_DRIVE_FOLDER_ID is missing')
+        raise RuntimeError(
+            'GOOGLE_DRIVE_FOLDER_ID is missing'
+        )
 
     if not data or not data.startswith(b'%PDF'):
         raise ValueError('Invalid or empty PDF file')
@@ -250,10 +411,11 @@ def upload_pdf_to_drive(credentials, data: bytes, filename: str):
     ).execute()
 
     if not result.get('id'):
-        raise RuntimeError('Google Drive did not return a file ID')
+        raise RuntimeError(
+            'Google Drive did not return a file ID'
+        )
 
     return result
-
 
 
 def download_drive_file(credentials, file_id: str):
@@ -264,31 +426,46 @@ def download_drive_file(credentials, file_id: str):
         cache_discovery=False
     )
 
-    request = service.files().get_media(fileId=file_id)
+    request = service.files().get_media(
+        fileId=file_id
+    )
+
     output = io.BytesIO()
-    downloader = MediaIoBaseDownload(output, request)
+    downloader = MediaIoBaseDownload(
+        output,
+        request
+    )
 
     done = False
+
     while not done:
         _, done = downloader.next_chunk()
 
     return output.getvalue()
 
+
+# --------------------------------------------------
+# GOOGLE DRIVE ROUTES
+# --------------------------------------------------
+
 @api.get('/google-drive/status')
-async def google_drive_status(user=Depends(require_admin)):
+async def google_drive_status(
+    user=Depends(require_admin)
+):
     record = await db.google_drive_auth.find_one(
         {'key': 'primary'},
         {'_id': 0, 'key': 1}
     )
 
     return {
-    'connected': bool(record and record.get('encrypted_token'))
-}
-
+        'connected': bool(record)
+    }
 
 
 @api.get('/google-drive/connect')
-async def google_drive_connect(admin: dict = Depends(require_admin)):
+async def google_drive_connect(
+    admin: dict = Depends(require_admin)
+):
     try:
         nonce = uuid.uuid4().hex
 
@@ -330,14 +507,20 @@ async def google_drive_connect(admin: dict = Depends(require_admin)):
         return {'auth_url': auth_url}
 
     except Exception:
-        logger.exception('Google Drive connection start failed')
+        logger.exception(
+            'Google Drive connection start failed'
+        )
+
         raise HTTPException(
-            status_code=500,
-            detail='Could not start Google Drive connection'
+            500,
+            'Could not start Google Drive connection'
         )
 
 
-@api.get('/google-drive/callback', response_class=HTMLResponse)
+@api.get(
+    '/google-drive/callback',
+    response_class=HTMLResponse
+)
 async def google_drive_callback(
     code: Optional[str] = None,
     state: Optional[str] = None,
@@ -371,16 +554,19 @@ async def google_drive_callback(
         if not admin_id or not nonce:
             raise ValueError('Invalid OAuth state')
 
-        saved_state = await db.google_drive_states.find_one_and_delete({
-            'nonce': nonce,
-            'admin_id': admin_id
-        })
+        saved_state = await db.google_drive_states.find_one_and_delete(
+            {
+                'nonce': nonce,
+                'admin_id': admin_id
+            }
+        )
 
         if not saved_state or not saved_state.get('code_verifier'):
-            raise ValueError('OAuth code verifier missing or expired')
+            raise ValueError(
+                'OAuth code verifier missing or expired'
+            )
 
         flow = get_google_flow(state=state)
-
         flow.code_verifier = saved_state['code_verifier']
 
         await asyncio.to_thread(
@@ -429,13 +615,19 @@ async def google_drive_callback(
         )
 
     except Exception:
-        logger.exception('Google Drive OAuth callback failed')
+        logger.exception(
+            'Google Drive OAuth callback failed'
+        )
+
         return HTMLResponse(
             '<h2>Google Drive connection failed. Check Render Logs.</h2>',
             status_code=500
         )
 
 
+# --------------------------------------------------
+# LOGIN
+# --------------------------------------------------
 
 class LoginIn(BaseModel):
     email: str
@@ -443,32 +635,96 @@ class LoginIn(BaseModel):
 
 
 @api.post('/auth/login')
-async def login(payload: LoginIn, request: Request):
+async def login(
+    payload: LoginIn,
+    request: Request
+):
     email = payload.email.strip().lower()
     ident = email
-    attempt = await db.login_attempts.find_one({'identifier': ident})
-    if attempt and attempt.get('count', 0) >= 5 and attempt.get('locked_until', '') > now_iso():
-        raise HTTPException(429, 'Too many failed attempts. Try again in 15 minutes.')
-    user = await db.users.find_one({'email': email})
-    if not user or not verify_password(payload.password, user['password_hash']):
+
+    attempt = await db.login_attempts.find_one(
+        {'identifier': ident}
+    )
+
+    if (
+        attempt
+        and attempt.get('count', 0) >= 5
+        and attempt.get('locked_until', '') > now_iso()
+    ):
+        raise HTTPException(
+            429,
+            'Too many failed attempts. Try again in 15 minutes.'
+        )
+
+    user = await db.users.find_one(
+        {'email': email}
+    )
+
+    if not user or not verify_password(
+        payload.password,
+        user.get('password_hash', '')
+    ):
         count = (attempt or {}).get('count', 0) + 1
-        if attempt and attempt.get('locked_until', '') and attempt['locked_until'] <= now_iso():
+
+        if (
+            attempt
+            and attempt.get('locked_until', '')
+            and attempt['locked_until'] <= now_iso()
+        ):
             count = 1
-        await db.login_attempts.update_one({'identifier': ident}, {'$set': {'count': count, 'locked_until': (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()}}, upsert=True)
-        raise HTTPException(401, 'Invalid email or password')
-    await db.login_attempts.delete_many({'identifier': ident})
-    return {'token': create_token(user['id'], email), 'user': {'id': user['id'], 'email': email, 'name': user.get('name'), 'role': user['role']}}
+
+        await db.login_attempts.update_one(
+            {'identifier': ident},
+            {
+                '$set': {
+                    'count': count,
+                    'locked_until': (
+                        datetime.now(timezone.utc)
+                        + timedelta(minutes=15)
+                    ).isoformat()
+                }
+            },
+            upsert=True
+        )
+
+        raise HTTPException(
+            401,
+            'Invalid email or password'
+        )
+
+    await db.login_attempts.delete_many(
+        {'identifier': ident}
+    )
+
+    return {
+        'token': create_token(user['id'], email),
+        'user': {
+            'id': user['id'],
+            'email': email,
+            'name': user.get('name'),
+            'role': user['role']
+        }
+    }
 
 
 @api.get('/auth/me')
-async def me(user: dict = Depends(require_admin)):
+async def me(
+    user: dict = Depends(require_admin)
+):
     return user
 
 
-# ---------- models ----------
+# --------------------------------------------------
+# MODELS
+# --------------------------------------------------
+
 class Category(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+
+    id: str = Field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+
     slug: str
     name: str
     name_hi: str = ''
@@ -486,7 +742,11 @@ class CategoryIn(BaseModel):
 
 class Exam(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+
+    id: str = Field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+
     category_id: str
     name: str
     name_hi: str = ''
@@ -511,7 +771,11 @@ class ExamIn(BaseModel):
 
 class Paper(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+
+    id: str = Field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+
     exam_id: str
     title: str
     year: int
@@ -536,16 +800,13 @@ class PaperUpdate(BaseModel):
     official_url: Optional[str] = None
 
 
-DEFAULT_SECTIONS = [
-    ('Latest Jobs', 'नवीनतम नौकरियां'),
-    ('Results', 'रिजल्ट'),
-    ('Admit Cards', 'एडमिट कार्ड'),
-]
-
-
 class Section(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+
+    id: str = Field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+
     name: str
     name_hi: str = ''
     order: int = 0
@@ -576,155 +837,450 @@ class PostIn(BaseModel):
     eligibility: str = ''
     exam_id: str = ''
     highlight: bool = False
-    links: List[PostLink] = []
+    links: List[PostLink] = Field(default_factory=list)
 
 
 class Post(PostIn):
     model_config = ConfigDict(extra='ignore')
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+
+    id: str = Field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+
     created_at: str = Field(default_factory=now_iso)
     updated_at: str = Field(default_factory=now_iso)
 
 
-def clean_links(links: List[PostLink]) -> list:
-    out = []
-    for link in links:
-        if not link.label.strip() or not link.url.strip():
-            continue
-        if not re.match(r'^https?://', link.url.strip()):
-            raise HTTPException(400, f'Link for "{link.label}" must start with http:// or https://')
-        out.append({'label': link.label.strip(), 'url': link.url.strip()})
-    return out
+class SiteSettings(BaseModel):
+    whatsapp_url: str = ''
+    telegram_url: str = ''
 
+
+# --------------------------------------------------
+# HELPERS
+# --------------------------------------------------
+
+def clean_links(links: List[PostLink]):
+    output = []
+
+    for link in links:
+        label = link.label.strip()
+        url = link.url.strip()
+
+        if not label or not url:
+            continue
+
+        if not re.match(r'^https?://', url, re.I):
+            raise HTTPException(
+                400,
+                f'Link for "{label}" must start with http:// or https://'
+            )
+
+        output.append({
+            'label': label,
+            'url': url
+        })
+
+    return output
+
+
+def check_drive_url(url: str):
+    url = url.strip()
+
+    if not re.match(
+        r'^https://(drive|docs)\.google\.com/',
+        url,
+        re.I
+    ):
+        raise HTTPException(
+            400,
+            'Please paste a valid Google Drive file link'
+        )
+
+    if not extract_drive_file_id(url):
+        raise HTTPException(
+            400,
+            'Could not extract Google Drive file ID'
+        )
+
+    return url
+
+
+def extract_drive_file_id(url: str):
+    if not url:
+        return ''
+
+    match = (
+        re.search(r'/d/([\w-]{10,})', url)
+        or re.search(r'[?&]id=([\w-]{10,})', url)
+    )
+
+    return match.group(1) if match else ''
+
+
+# --------------------------------------------------
+# DEFAULT DATA
+# --------------------------------------------------
 
 async def ensure_categories():
     if await db.categories.count_documents({}) == 0:
-        await db.categories.insert_many([Category(slug=s, name=n, name_hi=h, eligibility=e).model_dump() for s, n, h, e in DEFAULT_CATEGORIES])
-    await db.categories.delete_many({'slug': {'$in': ['latest-jobs', 'recent-exams']}, 'id': {'$nin': await db.exams.distinct('category_id')}})
-    if await db.sections.count_documents({}) == 0:
-        await db.sections.insert_many([Section(name=n, name_hi=h, order=i).model_dump() for i, (n, h) in enumerate(DEFAULT_SECTIONS)])
+        await db.categories.insert_many([
+            Category(
+                slug=slug,
+                name=name,
+                name_hi=name_hi,
+                eligibility=eligibility
+            ).model_dump()
+            for slug, name, name_hi, eligibility
+            in DEFAULT_CATEGORIES
+        ])
 
+    used_category_ids = await db.exams.distinct(
+        'category_id'
+    )
+
+    await db.categories.delete_many({
+        'slug': {
+            '$in': ['latest-jobs', 'recent-exams']
+        },
+        'id': {
+            '$nin': used_category_ids
+        }
+    })
+
+    if await db.sections.count_documents({}) == 0:
+        await db.sections.insert_many([
+            Section(
+                name=name,
+                name_hi=name_hi,
+                order=index
+            ).model_dump()
+            for index, (name, name_hi)
+            in enumerate(DEFAULT_SECTIONS)
+        ])
+
+
+# --------------------------------------------------
+# SITEMAP
+# --------------------------------------------------
 
 @api.get('/sitemap.xml')
 async def sitemap(request: Request):
-    base = "https://www.expyq.in"
-    urls = [(f'{base}/', now_iso()[:10])]
-    urls += [(f"{base}/category/{c['id']}", c['created_at'][:10]) async for c in db.categories.find({}, {'id': 1, 'created_at': 1})]
-    latest = {p['_id']: p['last'] async for p in db.papers.aggregate([{'$group': {'_id': '$exam_id', 'last': {'$max': '$created_at'}}}])}
-    urls += [(f"{base}/exam/{e['id']}", (latest.get(e['id']) or e['created_at'])[:10]) async for e in db.exams.find({}, {'id': 1, 'created_at': 1})]
-    urls += [(f"{base}/post/{p['id']}", p['updated_at'][:10]) async for p in db.posts.find({}, {'id': 1, 'updated_at': 1})]
-    urls += [
-    (f"{base}/section/{s['id']}", s['created_at'][:10])
-    async for s in db.sections.find({}, {'id': 1, 'created_at': 1})
-]
+    base = SITE_URL
+
+    urls = [
+        (f'{base}/', now_iso()[:10])
+    ]
+
+    categories_cursor = db.categories.find(
+        {},
+        {'_id': 0, 'id': 1, 'created_at': 1}
+    )
+
+    async for category in categories_cursor:
+        date = (
+            category.get('created_at') or now_iso()
+        )[:10]
+
+        urls.append((
+            f"{base}/category/{category['id']}",
+            date
+        ))
+
+    latest = {
+        paper['_id']: paper.get('last')
+        async for paper in db.papers.aggregate([
+            {
+                '$group': {
+                    '_id': '$exam_id',
+                    'last': {
+                        '$max': '$created_at'
+                    }
+                }
+            }
+        ])
+    }
+
+    exams_cursor = db.exams.find(
+        {},
+        {'_id': 0, 'id': 1, 'created_at': 1}
+    )
+
+    async for exam in exams_cursor:
+        date = (
+            latest.get(exam['id'])
+            or exam.get('created_at')
+            or now_iso()
+        )[:10]
+
+        urls.append((
+            f"{base}/exam/{exam['id']}",
+            date
+        ))
+
+    posts_cursor = db.posts.find(
+        {},
+        {'_id': 0, 'id': 1, 'updated_at': 1}
+    )
+
+    async for post in posts_cursor:
+        date = (
+            post.get('updated_at') or now_iso()
+        )[:10]
+
+        urls.append((
+            f"{base}/post/{post['id']}",
+            date
+        ))
+
+    sections_cursor = db.sections.find(
+        {},
+        {'_id': 0, 'id': 1, 'created_at': 1}
+    )
+
+    async for section in sections_cursor:
+        date = (
+            section.get('created_at') or now_iso()
+        )[:10]
+
+        urls.append((
+            f"{base}/section/{section['id']}",
+            date
+        ))
+
     body = '\n'.join(
-    f"""  <url>
-    <loc>{u}</loc>
-    <lastmod>{d}</lastmod>
-  </url>"""
-    for u, d in urls
-)
+        (
+            '  <url>\n'
+            f'    <loc>{html.escape(url)}</loc>\n'
+            f'    <lastmod>{date}</lastmod>\n'
+            '  </url>'
+        )
+        for url, date in urls
+    )
 
-    xml = f'''<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-{body}
-</urlset>'''
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f'{body}\n'
+        '</urlset>'
+    )
 
-    return Response(content=xml, media_type='application/xml')
+    return Response(
+        content=xml,
+        media_type='application/xml',
+        headers={
+            'Cache-Control': 'public, max-age=300'
+        }
+    )
 
+
+# --------------------------------------------------
+# HEALTH
+# --------------------------------------------------
 
 @api.get('/health')
 async def health():
     return {'status': 'ok'}
 
 
-# ---------- categories ----------
+# --------------------------------------------------
+# CATEGORIES
+# --------------------------------------------------
+
 @api.get('/categories', response_model=List[Category])
 async def categories():
-    docs = await db.categories.find({}, {'_id': 0}).to_list(200)
-    return sorted(docs, key=lambda c: (not c.get('pinned'), c['slug'] != 'latest-jobs', c['name'].lower()))
+    docs = await db.categories.find(
+        {},
+        {'_id': 0}
+    ).to_list(200)
+
+    return sorted(
+        docs,
+        key=lambda category: (
+            not category.get('pinned'),
+            category.get('slug') != 'latest-jobs',
+            category.get('name', '').lower()
+        )
+    )
 
 
 @api.post('/categories', response_model=Category)
-async def create_category(payload: CategoryIn, _=Depends(require_admin)):
-    obj = Category(slug=uuid.uuid4().hex[:8], **payload.model_dump())
-    await db.categories.insert_one(obj.model_dump())
+async def create_category(
+    payload: CategoryIn,
+    _=Depends(require_admin)
+):
+    obj = Category(
+        slug=uuid.uuid4().hex[:8],
+        **payload.model_dump()
+    )
+
+    await db.categories.insert_one(
+        obj.model_dump()
+    )
+
     return obj
 
 
 @api.put('/categories/{item_id}', response_model=Category)
-async def update_category(item_id: str, payload: CategoryIn, _=Depends(require_admin)):
-    doc = await db.categories.find_one_and_update({'id': item_id}, {'$set': payload.model_dump()}, projection={'_id': 0}, return_document=True)
+async def update_category(
+    item_id: str,
+    payload: CategoryIn,
+    _=Depends(require_admin)
+):
+    doc = await db.categories.find_one_and_update(
+        {'id': item_id},
+        {'$set': payload.model_dump()},
+        projection={'_id': 0},
+        return_document=True
+    )
+
     if not doc:
         raise HTTPException(404, 'Category not found')
+
     return doc
 
 
 @api.delete('/categories/{item_id}')
-async def delete_category(item_id: str, _=Depends(require_admin)):
-    exam_ids = [e['id'] async for e in db.exams.find({'category_id': item_id}, {'id': 1})]
-    await db.papers.delete_many({'exam_id': {'$in': exam_ids}})
-    await db.exams.delete_many({'category_id': item_id})
-    await db.categories.delete_one({'id': item_id})
+async def delete_category(
+    item_id: str,
+    _=Depends(require_admin)
+):
+    exam_ids = [
+        exam['id']
+        async for exam in db.exams.find(
+            {'category_id': item_id},
+            {'id': 1}
+        )
+    ]
+
+    await db.papers.delete_many({
+        'exam_id': {'$in': exam_ids}
+    })
+
+    await db.exams.delete_many({
+        'category_id': item_id
+    })
+
+    await db.categories.delete_one({
+        'id': item_id
+    })
+
     return {'ok': True}
 
 
-# ---------- exams ----------
+# --------------------------------------------------
+# EXAMS
+# --------------------------------------------------
+
 @api.get('/exams', response_model=List[Exam])
 async def exams(category_id: Optional[str] = None):
-    query = {'category_id': category_id} if category_id else {}
-    return await db.exams.find(query, {'_id': 0}).sort('name', 1).to_list(1000)
+    query = (
+        {'category_id': category_id}
+        if category_id else {}
+    )
+
+    return await db.exams.find(
+        query,
+        {'_id': 0}
+    ).sort('name', 1).to_list(1000)
 
 
 @api.get('/exams/{item_id}', response_model=Exam)
 async def get_exam(item_id: str):
-    doc = await db.exams.find_one({'id': item_id}, {'_id': 0})
+    doc = await db.exams.find_one(
+        {'id': item_id},
+        {'_id': 0}
+    )
+
     if not doc:
         raise HTTPException(404, 'Exam not found')
+
     return doc
 
 
 @api.post('/exams', response_model=Exam)
-async def create_exam(payload: ExamIn, _=Depends(require_admin)):
+async def create_exam(
+    payload: ExamIn,
+    _=Depends(require_admin)
+):
     obj = Exam(**payload.model_dump())
-    await db.exams.insert_one(obj.model_dump())
+
+    await db.exams.insert_one(
+        obj.model_dump()
+    )
+
     return obj
 
 
 @api.put('/exams/{item_id}', response_model=Exam)
-async def update_exam(item_id: str, payload: ExamIn, _=Depends(require_admin)):
-    doc = await db.exams.find_one_and_update({'id': item_id}, {'$set': payload.model_dump()}, projection={'_id': 0}, return_document=True)
+async def update_exam(
+    item_id: str,
+    payload: ExamIn,
+    _=Depends(require_admin)
+):
+    doc = await db.exams.find_one_and_update(
+        {'id': item_id},
+        {'$set': payload.model_dump()},
+        projection={'_id': 0},
+        return_document=True
+    )
+
     if not doc:
         raise HTTPException(404, 'Exam not found')
+
     return doc
 
 
 @api.delete('/exams/{item_id}')
-async def delete_exam(item_id: str, _=Depends(require_admin)):
-    await db.exams.delete_one({'id': item_id})
-    await db.papers.delete_many({'exam_id': item_id})
+async def delete_exam(
+    item_id: str,
+    _=Depends(require_admin)
+):
+    await db.exams.delete_one({
+        'id': item_id
+    })
+
+    await db.papers.delete_many({
+        'exam_id': item_id
+    })
+
     return {'ok': True}
 
 
-# ---------- papers ----------
+# --------------------------------------------------
+# PAPERS
+# --------------------------------------------------
+
 @api.get('/papers', response_model=List[Paper])
-async def papers(q: Optional[str] = None, exam_id: Optional[str] = None, year: Optional[int] = None):
+async def papers(
+    q: Optional[str] = None,
+    exam_id: Optional[str] = None,
+    year: Optional[int] = None
+):
     query = {}
+
     if exam_id:
         query['exam_id'] = exam_id
+
     if year:
         query['year'] = year
+
     if q:
-        rx = {'$regex': re.escape(q), '$options': 'i'}
-        query['$or'] = [{'title': rx}, {'subject': rx}, {'about': rx}]
-    return await db.papers.find(query, {'_id': 0}).sort('year', -1).to_list(2000)
+        rx = {
+            '$regex': re.escape(q),
+            '$options': 'i'
+        }
 
+        query['$or'] = [
+            {'title': rx},
+            {'subject': rx},
+            {'about': rx}
+        ]
 
-def check_drive_url(url: str) -> str:
-    url = url.strip()
-    if not re.match(r'^https://(drive|docs)\.google\.com/', url) or not re.search(r'(/d/|[?&]id=)[\w-]{10,}', url):
-        raise HTTPException(400, 'Please paste a valid Google Drive file link')
-    return url
+    return await db.papers.find(
+        query,
+        {'_id': 0}
+    ).sort('year', -1).to_list(2000)
 
 
 @api.post('/papers', response_model=Paper)
@@ -737,26 +1293,38 @@ async def create_paper(
     about: str = Form(''),
     drive_url: str = Form(''),
     file: Optional[UploadFile] = File(None),
-    _=Depends(require_admin),
+    _=Depends(require_admin)
 ):
-    if not await db.exams.find_one({'id': exam_id}):
+    if not await db.exams.find_one({
+        'id': exam_id
+    }):
         raise HTTPException(404, 'Exam not found')
 
-    base = dict(
-        exam_id=exam_id,
-        title=title,
-        year=year,
-        subject=subject or 'General',
-        language=language or 'English',
-        about=about
-    )
+    base = {
+        'exam_id': exam_id,
+        'title': title,
+        'year': year,
+        'subject': subject or 'General',
+        'language': language or 'English',
+        'about': about
+    }
 
+    # Google Drive URL upload
     if drive_url.strip():
+        valid_url = check_drive_url(drive_url)
+        drive_id = extract_drive_file_id(valid_url)
+
         obj = Paper(
             **base,
-            official_url=check_drive_url(drive_url)
+            drive_file_id=drive_id,
+            drive_url=valid_url,
+            official_url=valid_url
         )
-        await db.papers.insert_one(obj.model_dump())
+
+        await db.papers.insert_one(
+            obj.model_dump()
+        )
+
         return obj
 
     if not file:
@@ -767,13 +1335,15 @@ async def create_paper(
 
     data = await file.read()
 
-    if len(data) == 0:
+    if not data:
         raise HTTPException(400, 'Empty file')
 
     if not data.startswith(b'%PDF'):
-        raise HTTPException(400, 'Only PDF files are allowed')
+        raise HTTPException(
+            400,
+            'Only PDF files are allowed'
+        )
 
-    
     try:
         credentials = await get_google_credentials()
 
@@ -787,216 +1357,449 @@ async def create_paper(
     except HTTPException:
         raise
 
-    except Exception as e:
-        logger.exception(
-            'Google Drive upload failed: %s',
-            str(e)
-        )
+    except Exception:
+        logger.exception('Google Drive upload failed')
 
         raise HTTPException(
-            status_code=502,
-            detail=f'Google Drive upload failed: {str(e)}'
+            502,
+            'Google Drive upload failed. Please try again.'
         )
 
-
-
     obj = Paper(
-    **base,
-    drive_file_id=result['id'],
-    drive_url=result.get('webViewLink', ''),
-    file_name=result.get('name', file.filename or 'paper.pdf'),
-    file_size=int(result.get('size') or len(data))
-)
+        **base,
+        drive_file_id=result['id'],
+        drive_url=result.get('webViewLink', ''),
+        file_name=result.get(
+            'name',
+            file.filename or 'paper.pdf'
+        ),
+        file_size=int(
+            result.get('size') or len(data)
+        )
+    )
 
-    await db.papers.insert_one(obj.model_dump())
+    await db.papers.insert_one(
+        obj.model_dump()
+    )
+
     return obj
 
 
 @api.put('/papers/{item_id}', response_model=Paper)
-async def update_paper(item_id: str, payload: PaperUpdate, _=Depends(require_admin)):
-    changes = {k: v for k, v in payload.model_dump().items() if v is not None}
+async def update_paper(
+    item_id: str,
+    payload: PaperUpdate,
+    _=Depends(require_admin)
+):
+    changes = {
+        key: value
+        for key, value in payload.model_dump().items()
+        if value is not None
+    }
+
     if 'official_url' in changes:
         if changes['official_url'].strip():
-            changes['official_url'] = check_drive_url(changes['official_url'])
+            changes['official_url'] = check_drive_url(
+                changes['official_url']
+            )
         else:
             changes.pop('official_url')
-    doc = await db.papers.find_one_and_update({'id': item_id}, {'$set': changes}, projection={'_id': 0}, return_document=True)
+
+    doc = await db.papers.find_one_and_update(
+        {'id': item_id},
+        {'$set': changes},
+        projection={'_id': 0},
+        return_document=True
+    )
+
     if not doc:
         raise HTTPException(404, 'Paper not found')
+
     return doc
 
 
+# --------------------------------------------------
+# PDF VIEW AND DOWNLOAD
+# --------------------------------------------------
 
 @api.get('/papers/{item_id}/file')
-async def paper_file(item_id: str, download: bool = False):
-    doc = await db.papers.find_one({'id': item_id}, {'_id': 0})
+async def paper_file(
+    item_id: str,
+    download: bool = False
+):
+    doc = await db.papers.find_one(
+        {'id': item_id},
+        {'_id': 0}
+    )
 
     if not doc:
-        raise HTTPException(404, 'File not found')
+        raise HTTPException(404, 'Paper not found')
 
     try:
-        if doc.get('drive_file_id'):
+        # New and legacy Google Drive records
+        drive_file_id = (
+            doc.get('drive_file_id')
+            or extract_drive_file_id(
+                doc.get('drive_url', '')
+            )
+            or extract_drive_file_id(
+                doc.get('official_url', '')
+            )
+        )
+
+        if drive_file_id:
             credentials = await get_google_credentials()
 
             data = await asyncio.to_thread(
                 download_drive_file,
                 credentials,
-                doc['drive_file_id']
+                drive_file_id
             )
 
         elif doc.get('file_path'):
-            # Old uploaded files compatibility
             data = await asyncio.to_thread(
                 get_object,
                 doc['file_path']
             )
 
         else:
-            raise HTTPException(404, 'File not found')
+            raise HTTPException(
+                404,
+                'PDF file is not available'
+            )
+
+        if not data or not data.startswith(b'%PDF'):
+            raise HTTPException(
+                502,
+                'Invalid PDF received from storage'
+            )
 
     except HTTPException:
         raise
-    except Exception as e:
-        logger.exception(f'Download failed: {e}')
-        raise HTTPException(502, 'Could not fetch PDF from storage')
+
+    except Exception:
+        logger.exception(
+            'PDF download failed for paper %s',
+            item_id
+        )
+
+        raise HTTPException(
+            502,
+            'Could not fetch PDF. Please try again.'
+        )
 
     safe = re.sub(
         r'[^A-Za-z0-9._ -]+',
         '',
-        f"{doc['title']} {doc['year']}"
+        f"{doc.get('title', 'paper')} {doc.get('year', '')}"
     ).strip().replace(' ', '_') or 'paper'
 
-    disp = 'attachment' if download else 'inline'
+    disposition = (
+        'attachment' if download else 'inline'
+    )
 
     return Response(
         content=data,
         media_type='application/pdf',
         headers={
-            'Content-Disposition': f"{disp}; filename=\"{safe}.pdf\"; filename*=UTF-8''{quote(safe)}.pdf"
+            'Content-Disposition': (
+                f"{disposition}; filename=\"{safe}.pdf\"; "
+                f"filename*=UTF-8''{quote(safe)}.pdf"
+            ),
+            'X-Content-Type-Options': 'nosniff',
+            'Cache-Control': 'private, max-age=3600'
         }
     )
 
 
-
 @api.delete('/papers/{item_id}')
-async def delete_paper(item_id: str, _=Depends(require_admin)):
-    await db.papers.delete_one({'id': item_id})
+async def delete_paper(
+    item_id: str,
+    _=Depends(require_admin)
+):
+    await db.papers.delete_one({
+        'id': item_id
+    })
+
     return {'ok': True}
 
 
-# ---------- sections & posts (jobs / results / admit cards) ----------
+# --------------------------------------------------
+# SECTIONS
+# --------------------------------------------------
+
 @api.get('/sections', response_model=List[Section])
 async def sections():
-    return await db.sections.find({}, {'_id': 0}).sort([('order', 1), ('created_at', 1)]).to_list(50)
+    return await db.sections.find(
+        {},
+        {'_id': 0}
+    ).sort([
+        ('order', 1),
+        ('created_at', 1)
+    ]).to_list(50)
 
 
 @api.post('/sections', response_model=Section)
-async def create_section(payload: SectionIn, _=Depends(require_admin)):
+async def create_section(
+    payload: SectionIn,
+    _=Depends(require_admin)
+):
     obj = Section(**payload.model_dump())
-    await db.sections.insert_one(obj.model_dump())
+
+    await db.sections.insert_one(
+        obj.model_dump()
+    )
+
     return obj
 
 
 @api.put('/sections/{item_id}', response_model=Section)
-async def update_section(item_id: str, payload: SectionIn, _=Depends(require_admin)):
-    doc = await db.sections.find_one_and_update({'id': item_id}, {'$set': payload.model_dump()}, projection={'_id': 0}, return_document=True)
+async def update_section(
+    item_id: str,
+    payload: SectionIn,
+    _=Depends(require_admin)
+):
+    doc = await db.sections.find_one_and_update(
+        {'id': item_id},
+        {'$set': payload.model_dump()},
+        projection={'_id': 0},
+        return_document=True
+    )
+
     if not doc:
         raise HTTPException(404, 'Section not found')
+
     return doc
 
 
 @api.delete('/sections/{item_id}')
-async def delete_section(item_id: str, _=Depends(require_admin)):
-    await db.posts.delete_many({'section_id': item_id})
-    await db.sections.delete_one({'id': item_id})
+async def delete_section(
+    item_id: str,
+    _=Depends(require_admin)
+):
+    await db.posts.delete_many({
+        'section_id': item_id
+    })
+
+    await db.sections.delete_one({
+        'id': item_id
+    })
+
     return {'ok': True}
 
 
-POST_LIST_FIELDS = {'_id': 0, 'id': 1, 'section_id': 1, 'title': 1, 'title_hi': 1, 'short_info': 1, 'exam_id': 1, 'highlight': 1, 'created_at': 1, 'updated_at': 1}
+# --------------------------------------------------
+# POSTS
+# --------------------------------------------------
+
+POST_LIST_FIELDS = {
+    '_id': 0,
+    'id': 1,
+    'section_id': 1,
+    'title': 1,
+    'title_hi': 1,
+    'short_info': 1,
+    'exam_id': 1,
+    'highlight': 1,
+    'created_at': 1,
+    'updated_at': 1
+}
 
 
 @api.get('/posts')
-async def posts(section_id: Optional[str] = None):
-    query = {'section_id': section_id} if section_id else {}
-    return await db.posts.find(query, POST_LIST_FIELDS).sort('created_at', -1).to_list(2000)
+async def posts(
+    section_id: Optional[str] = None
+):
+    query = (
+        {'section_id': section_id}
+        if section_id else {}
+    )
+
+    return await db.posts.find(
+        query,
+        POST_LIST_FIELDS
+    ).sort('created_at', -1).to_list(2000)
 
 
 @api.get('/posts/{item_id}', response_model=Post)
 async def get_post(item_id: str):
-    doc = await db.posts.find_one({'id': item_id}, {'_id': 0})
+    doc = await db.posts.find_one(
+        {'id': item_id},
+        {'_id': 0}
+    )
+
     if not doc:
         raise HTTPException(404, 'Post not found')
+
     return doc
 
 
 async def validate_post(payload: PostIn):
-    if not await db.sections.find_one({'id': payload.section_id}):
+    if not await db.sections.find_one({
+        'id': payload.section_id
+    }):
         raise HTTPException(404, 'Section not found')
-    if payload.exam_id and not await db.exams.find_one({'id': payload.exam_id}):
+
+    if payload.exam_id and not await db.exams.find_one({
+        'id': payload.exam_id
+    }):
         raise HTTPException(400, 'Linked exam not found')
 
 
 @api.post('/posts', response_model=Post)
-async def create_post(payload: PostIn, _=Depends(require_admin)):
+async def create_post(
+    payload: PostIn,
+    _=Depends(require_admin)
+):
     await validate_post(payload)
-    obj = Post(**{**payload.model_dump(), 'links': clean_links(payload.links)})
-    await db.posts.insert_one(obj.model_dump())
+
+    obj = Post(
+        **{
+            **payload.model_dump(),
+            'links': clean_links(payload.links)
+        }
+    )
+
+    await db.posts.insert_one(
+        obj.model_dump()
+    )
+
     return obj
 
 
 @api.put('/posts/{item_id}', response_model=Post)
-async def update_post(item_id: str, payload: PostIn, _=Depends(require_admin)):
+async def update_post(
+    item_id: str,
+    payload: PostIn,
+    _=Depends(require_admin)
+):
     await validate_post(payload)
-    changes = {**payload.model_dump(), 'links': clean_links(payload.links), 'updated_at': now_iso()}
-    doc = await db.posts.find_one_and_update({'id': item_id}, {'$set': changes}, projection={'_id': 0}, return_document=True)
+
+    changes = {
+        **payload.model_dump(),
+        'links': clean_links(payload.links),
+        'updated_at': now_iso()
+    }
+
+    doc = await db.posts.find_one_and_update(
+        {'id': item_id},
+        {'$set': changes},
+        projection={'_id': 0},
+        return_document=True
+    )
+
     if not doc:
         raise HTTPException(404, 'Post not found')
+
     return doc
 
 
 @api.delete('/posts/{item_id}')
-async def delete_post(item_id: str, _=Depends(require_admin)):
-    await db.posts.delete_one({'id': item_id})
+async def delete_post(
+    item_id: str,
+    _=Depends(require_admin)
+):
+    await db.posts.delete_one({
+        'id': item_id
+    })
+
     return {'ok': True}
 
 
-class SiteSettings(BaseModel):
-    whatsapp_url: str = ''
-    telegram_url: str = ''
-
+# --------------------------------------------------
+# SETTINGS
+# --------------------------------------------------
 
 @api.get('/settings', response_model=SiteSettings)
 async def get_settings():
-    return await db.settings.find_one({'key': 'site'}, {'_id': 0}) or {}
+    result = await db.settings.find_one(
+        {'key': 'site'},
+        {'_id': 0}
+    )
+
+    return result or {}
 
 
 @api.put('/settings', response_model=SiteSettings)
-async def update_settings(payload: SiteSettings, _=Depends(require_admin)):
-    for name, url in payload.model_dump().items():
-        if url and not re.match(r'^https?://', url.strip()):
-            raise HTTPException(400, f'{name.split("_")[0].title()} link must start with https://')
-    await db.settings.update_one({'key': 'site'}, {'$set': {k: v.strip() for k, v in payload.model_dump().items()}}, upsert=True)
+async def update_settings(
+    payload: SiteSettings,
+    _=Depends(require_admin)
+):
+    values = payload.model_dump()
+
+    for name, url in values.items():
+        if url and not re.match(
+            r'^https?://',
+            url.strip(),
+            re.I
+        ):
+            raise HTTPException(
+                400,
+                f'{name.split("_")[0].title()} link must start with https://'
+            )
+
+    await db.settings.update_one(
+        {'key': 'site'},
+        {
+            '$set': {
+                key: value.strip()
+                for key, value in values.items()
+            }
+        },
+        upsert=True
+    )
+
     return payload
 
 
+# --------------------------------------------------
+# BOOTSTRAP
+# --------------------------------------------------
+
 @api.get('/bootstrap')
 async def bootstrap():
-    cats, exs, paps, secs, psts, sett = await asyncio.gather(categories(), exams(None), papers(None, None, None), sections(), posts(None), get_settings())
-    return {'categories': cats, 'exams': exs, 'papers': paps, 'sections': secs, 'posts': psts, 'settings': SiteSettings(**sett).model_dump()}
+    cats, exs, paps, secs, psts, sett = await asyncio.gather(
+        categories(),
+        exams(None),
+        papers(None, None, None),
+        sections(),
+        posts(None),
+        get_settings()
+    )
 
+    return {
+        'categories': cats,
+        'exams': exs,
+        'papers': paps,
+        'sections': secs,
+        'posts': psts,
+        'settings': SiteSettings(**sett).model_dump()
+    }
+
+
+# --------------------------------------------------
+# REGISTER ROUTES
+# --------------------------------------------------
 
 app.include_router(api)
-app.add_middleware(CORSMiddleware, allow_credentials=False, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','), allow_methods=['*'], allow_headers=['*'])
 
 
-
+# --------------------------------------------------
+# STARTUP
+# --------------------------------------------------
 
 @app.on_event('startup')
 async def startup():
-    await db.users.create_index('email', unique=True)
-    await db.login_attempts.create_index('identifier')
+    await db.users.create_index(
+        'email',
+        unique=True
+    )
 
-    for coll, field in [
+    await db.login_attempts.create_index(
+        'identifier'
+    )
+
+    for collection, field in [
         ('papers', 'exam_id'),
         ('papers', 'created_at'),
         ('exams', 'category_id'),
@@ -1007,33 +1810,51 @@ async def startup():
         ('papers', 'id'),
         ('posts', 'id')
     ]:
-        await db[coll].create_index(field)
+        await db[collection].create_index(field)
 
-    # Additional paper indexes
-    await db.papers.create_index([('year', -1)])
+    # Paper indexes
+    await db.papers.create_index([
+        ('year', -1)
+    ])
+
     await db.papers.create_index([
         ('exam_id', 1),
         ('year', -1)
     ])
 
-    # Initialize default categories and sections
+    await db.google_drive_auth.create_index(
+        'key',
+        unique=True
+    )
+
+    await db.google_drive_states.create_index(
+        'nonce',
+        unique=True
+    )
+
     await ensure_categories()
 
     email = os.environ['ADMIN_EMAIL'].lower()
 
-    if not await db.users.find_one({'email': email}):
+    if not await db.users.find_one({
+        'email': email
+    }):
         await db.users.insert_one({
             'id': str(uuid.uuid4()),
             'email': email,
-            'password_hash': hash_password(os.environ['ADMIN_PASSWORD']),
+            'password_hash': hash_password(
+                os.environ['ADMIN_PASSWORD']
+            ),
             'name': 'Admin',
             'role': 'admin',
             'created_at': now_iso()
         })
 
 
+# --------------------------------------------------
+# SHUTDOWN
+# --------------------------------------------------
+
 @app.on_event('shutdown')
 async def shutdown():
     client.close()
-
-
