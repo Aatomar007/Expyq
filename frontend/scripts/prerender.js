@@ -337,3 +337,4 @@ main().catch(error => {
   console.error('PRE-RENDER FAILED:', error);
   process.exitCode = 1;
 });
+console.log("ExPYQ SEO Prerender Build Started");
