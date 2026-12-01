@@ -2,7 +2,9 @@
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
-const puppeteer = require("puppeteer");
+
+const puppeteer = require("puppeteer-core");
+const chromium = require("@sparticuz/chromium");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
 const BASE_URL = "https://www.expyq.in";
@@ -14,12 +16,11 @@ function getSitemapUrls() {
   const sitemapPath = path.join(BUILD_DIR, "sitemap.xml");
 
   if (!fs.existsSync(sitemapPath)) {
-    throw new Error(
-      "sitemap.xml not found in build folder. Make sure it is copied to frontend/public."
-    );
+    throw new Error("sitemap.xml not found in build folder.");
   }
 
   const xml = fs.readFileSync(sitemapPath, "utf8");
+
   const urls = [...xml.matchAll(/<loc>\s*(.*?)\s*<\/loc>/g)]
     .map((match) =>
       match[1]
@@ -32,10 +33,18 @@ function getSitemapUrls() {
 
   return [...new Set(urls)].filter((url) => {
     try {
-      const pathname = new URL(url).pathname.replace(/\/$/, "") || "/";
+      const parsed = new URL(url);
+
+      if (parsed.origin !== new URL(BASE_URL).origin) {
+        return false;
+      }
+
+      const pathname = parsed.pathname.replace(/\/$/, "") || "/";
+
       return !EXCLUDED_PATHS.some(
         (excluded) =>
-          pathname === excluded || pathname.startsWith(excluded + "/")
+          pathname === excluded ||
+          pathname.startsWith(excluded + "/")
       );
     } catch {
       return false;
@@ -74,30 +83,48 @@ function startStaticServer() {
       return res.end("Bad Request");
     }
 
-    let filePath = path.join(BUILD_DIR, pathname);
+    let filePath = path.resolve(BUILD_DIR, "." + pathname);
 
-    if (!filePath.startsWith(BUILD_DIR)) {
+    if (
+      filePath !== BUILD_DIR &&
+      !filePath.startsWith(BUILD_DIR + path.sep)
+    ) {
       res.writeHead(403);
       return res.end("Forbidden");
     }
 
-    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    if (
+      fs.existsSync(filePath) &&
+      fs.statSync(filePath).isDirectory()
+    ) {
       filePath = path.join(filePath, "index.html");
     }
 
-    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    if (
+      !fs.existsSync(filePath) ||
+      !fs.statSync(filePath).isFile()
+    ) {
       filePath = path.join(BUILD_DIR, "index.html");
     }
 
     const contentType =
-      mimeTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream";
+      mimeTypes[path.extname(filePath).toLowerCase()] ||
+      "application/octet-stream";
 
-    res.writeHead(200, { "Content-Type": contentType });
+    res.writeHead(200, {
+      "Content-Type": contentType
+    });
+
     fs.createReadStream(filePath).pipe(res);
   });
 
-  return new Promise((resolve) => {
-    server.listen(PORT, "127.0.0.1", () => resolve(server));
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+
+    server.listen(PORT, "127.0.0.1", () => {
+      console.log(`Static server running on port ${PORT}`);
+      resolve(server);
+    });
   });
 }
 
@@ -115,17 +142,25 @@ async function prerender() {
   console.log(`Found ${urls.length} URLs for prerendering.`);
 
   const server = await startStaticServer();
+
   let browser;
 
   try {
+    console.log("Launching Chromium...");
+
     browser = await puppeteer.launch({
-      headless: true,
       args: [
+        ...chromium.args,
         "--no-sandbox",
         "--disable-setuid-sandbox",
         "--disable-dev-shm-usage"
-      ]
+      ],
+      defaultViewport: chromium.defaultViewport,
+      executablePath: await chromium.executablePath(),
+      headless: true
     });
+
+    console.log("Chromium launched successfully.");
 
     const page = await browser.newPage();
 
@@ -134,8 +169,11 @@ async function prerender() {
 
     for (const url of urls) {
       const parsedUrl = new URL(url);
+
       const pathname = parsedUrl.pathname;
-      const localUrl = `http://127.0.0.1:${PORT}${pathname}${parsedUrl.search}`;
+
+      const localUrl =
+        `http://127.0.0.1:${PORT}${pathname}${parsedUrl.search}`;
 
       try {
         console.log(`Prerendering: ${url}`);
@@ -145,36 +183,56 @@ async function prerender() {
           timeout: 60000
         });
 
-        // Allow React and client-side SEO metadata to finish rendering.
         await page.waitForFunction(
           () => document.readyState === "complete",
           { timeout: 15000 }
         );
 
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        // Allow React and SEO metadata to render.
+        await new Promise((resolve) =>
+          setTimeout(resolve, 1500)
+        );
 
         const html = await page.content();
 
         const relativePath = pathname.replace(/^\/+|\/+$/g, "");
+
         const outputDir = relativePath
           ? path.join(BUILD_DIR, relativePath)
           : BUILD_DIR;
 
-        fs.mkdirSync(outputDir, { recursive: true });
+        fs.mkdirSync(outputDir, {
+          recursive: true
+        });
 
-        const outputFile = path.join(outputDir, "index.html");
+        const outputFile = path.join(
+          outputDir,
+          "index.html"
+        );
+
         fs.writeFileSync(outputFile, html, "utf8");
 
-        console.log(`Saved: ${outputFile}`);
+        console.log(`Successfully saved: ${outputFile}`);
+
       } catch (error) {
-        console.error(`Failed to prerender ${url}:`, error.message);
+        console.error(
+          `Failed to prerender ${url}:`,
+          error.message
+        );
       }
     }
 
+    console.log("All sitemap URLs processed.");
     console.log("Prerendering completed.");
+
   } finally {
-    if (browser) await browser.close();
-    await new Promise((resolve) => server.close(resolve));
+    if (browser) {
+      await browser.close();
+    }
+
+    await new Promise((resolve) =>
+      server.close(resolve)
+    );
   }
 }
 
