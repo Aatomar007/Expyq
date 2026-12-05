@@ -7,10 +7,31 @@ const chromium = require("@sparticuz/chromium");
 const puppeteer = require("puppeteer-core");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
-const BASE_URL = "https://expyq.in";
+const BASE_URL = "https://www.expyq.in";
 const PORT = 4173;
 
+const ALLOWED_HOSTS = new Set([
+  "www.expyq.in",
+  "expyq.in"
+]);
+
 const EXCLUDED_PATHS = ["/admin", "/saved"];
+
+const WAIT_TIMEOUT = 45000;
+
+function normalizePath(pathname) {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+function isExcluded(pathname) {
+  const pathName = normalizePath(pathname);
+
+  return EXCLUDED_PATHS.some(
+    (excluded) =>
+      pathName === excluded ||
+      pathName.startsWith(excluded + "/")
+  );
+}
 
 function getSitemapUrls() {
   const sitemapPath = path.join(BUILD_DIR, "sitemap.xml");
@@ -31,30 +52,42 @@ function getSitemapUrls() {
     )
     .filter(Boolean);
 
-  return [...new Set(urls)].filter((url) => {
+  const uniqueUrls = new Map();
+
+  for (const url of urls) {
     try {
       const parsed = new URL(url);
 
-      if (parsed.origin !== new URL(BASE_URL).origin) {
-        return false;
+      if (!["http:", "https:"].includes(parsed.protocol)) {
+        continue;
       }
 
-      const pathname = parsed.pathname.replace(/\/$/, "") || "/";
+      if (!ALLOWED_HOSTS.has(parsed.hostname)) {
+        continue;
+      }
 
-      return !EXCLUDED_PATHS.some(
-        (excluded) =>
-          pathname === excluded ||
-          pathname.startsWith(excluded + "/")
-      );
+      if (isExcluded(parsed.pathname)) {
+        continue;
+      }
+
+      // Avoid processing the same path twice
+      const key = normalizePath(parsed.pathname);
+
+      uniqueUrls.set(key, {
+        pathname: parsed.pathname,
+        search: parsed.search
+      });
     } catch {
-      return false;
+      console.warn("Skipping invalid sitemap URL:", url);
     }
-  });
+  }
+
+  return [...uniqueUrls.values()];
 }
 
 function startStaticServer() {
   const mimeTypes = {
-    ".html": "text/html",
+    ".html": "text/html; charset=utf-8",
     ".js": "application/javascript",
     ".css": "text/css",
     ".json": "application/json",
@@ -128,8 +161,84 @@ function startStaticServer() {
   });
 }
 
+async function waitForReact(page, pathname) {
+  // Wait until the main application data is loaded
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset.prerenderReady === "true",
+    { timeout: WAIT_TIMEOUT }
+  );
+
+  // Post and Section pages have their own readiness signal
+  if (
+    pathname.startsWith("/post/") ||
+    pathname.startsWith("/section/")
+  ) {
+    await page.waitForFunction(
+      () =>
+        document.documentElement.dataset.pageReady === "true",
+      { timeout: WAIT_TIMEOUT }
+    );
+  }
+
+  // Allow metadata and final React updates to settle
+  await page.waitForFunction(
+    () => {
+      const title = document.title;
+      const description = document.querySelector(
+        'meta[name="description"]'
+      );
+      const canonical = document.querySelector(
+        'link[rel="canonical"]'
+      );
+
+      return Boolean(
+        title &&
+        title.trim() &&
+        description &&
+        description.content.trim() &&
+        canonical &&
+        canonical.href
+      );
+    },
+    { timeout: WAIT_TIMEOUT }
+  );
+}
+
+function validateHtml(html, expectedCanonical) {
+  if (!html || html.length < 500) {
+    throw new Error("Generated HTML is unexpectedly small.");
+  }
+
+  if (!html.includes("<title>")) {
+    throw new Error("Page title is missing.");
+  }
+
+  if (!html.includes('name="description"')) {
+    throw new Error("Meta description is missing.");
+  }
+
+  const canonicalMatch = html.match(
+    /<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i
+  );
+
+  if (!canonicalMatch) {
+    throw new Error("Canonical URL is missing.");
+  }
+
+  const actualCanonical = new URL(canonicalMatch[1]).href;
+
+  if (actualCanonical !== expectedCanonical) {
+    throw new Error(
+      `Canonical mismatch. Expected: ${expectedCanonical}, Found: ${actualCanonical}`
+    );
+  }
+}
+
 async function prerender() {
-  if (!fs.existsSync(path.join(BUILD_DIR, "index.html"))) {
+  const indexFile = path.join(BUILD_DIR, "index.html");
+
+  if (!fs.existsSync(indexFile)) {
     throw new Error("Build folder or index.html not found.");
   }
 
@@ -144,9 +253,10 @@ async function prerender() {
   const server = await startStaticServer();
 
   let browser;
+  const failures = [];
 
   try {
-    console.log("Launching Chromium for Vercel...");
+    console.log("Launching Chromium...");
 
     const executablePath = await chromium.executablePath();
 
@@ -159,38 +269,54 @@ async function prerender() {
 
     console.log("Chromium launched successfully.");
 
-    const page = await browser.newPage();
-
-    page.setDefaultNavigationTimeout(60000);
-    page.setDefaultTimeout(30000);
-
-    for (const url of urls) {
-      const parsedUrl = new URL(url);
-      const pathname = parsedUrl.pathname;
+    for (const item of urls) {
+      const pathname = item.pathname;
 
       const localUrl =
-        `http://127.0.0.1:${PORT}${pathname}${parsedUrl.search}`;
+        `http://127.0.0.1:${PORT}${pathname}${item.search}`;
+
+      const expectedCanonical =
+        new URL(normalizePath(pathname), BASE_URL).href;
+
+      const page = await browser.newPage();
 
       try {
-        console.log(`Prerendering: ${url}`);
+        page.setDefaultNavigationTimeout(60000);
+        page.setDefaultTimeout(WAIT_TIMEOUT);
 
-        await page.goto(localUrl, {
-          waitUntil: "networkidle2",
+        console.log(`\nPrerendering: ${expectedCanonical}`);
+
+        page.on("pageerror", (error) => {
+          console.error("Browser page error:", error.message);
+        });
+
+        const response = await page.goto(localUrl, {
+          waitUntil: "domcontentloaded",
           timeout: 60000
         });
 
-        await page.waitForFunction(
-          () => document.readyState === "complete",
-          { timeout: 15000 }
-        );
+        if (!response || !response.ok()) {
+          throw new Error(
+            `Navigation failed: HTTP ${response?.status() || "unknown"}`
+          );
+        }
 
-        await new Promise((resolve) =>
-          setTimeout(resolve, 1500)
-        );
+        await waitForReact(page, pathname);
+
+        // Wait briefly for remaining network requests
+        await page.waitForNetworkIdle({
+          idleTime: 500,
+          timeout: 10000
+        }).catch(() => {
+          console.warn("Network idle timeout; continuing after readiness signals.");
+        });
 
         const html = await page.content();
 
-        const relativePath = pathname.replace(/^\/+|\/+$/g, "");
+        validateHtml(html, expectedCanonical);
+
+        const relativePath = pathname
+          .replace(/^\/+|\/+$/g, "");
 
         const outputDir = relativePath
           ? path.join(BUILD_DIR, relativePath)
@@ -204,18 +330,46 @@ async function prerender() {
 
         fs.writeFileSync(outputFile, html, "utf8");
 
-        console.log(`Successfully saved: ${outputFile}`);
+        console.log(`Saved: ${outputFile}`);
+        console.log(`Title: ${await page.title()}`);
+        console.log(`Canonical: ${expectedCanonical}`);
 
       } catch (error) {
         console.error(
-          `Failed to prerender ${url}:`,
+          `FAILED: ${expectedCanonical}`,
           error.message
         );
+
+        failures.push({
+          url: expectedCanonical,
+          error: error.message
+        });
+
+      } finally {
+        await page.close();
       }
     }
 
-    console.log("All sitemap URLs processed.");
-    console.log("Prerendering completed.");
+    console.log("\n------------------------------");
+    console.log("PRERENDER SUMMARY");
+    console.log("------------------------------");
+    console.log(`Total URLs: ${urls.length}`);
+    console.log(`Successful: ${urls.length - failures.length}`);
+    console.log(`Failed: ${failures.length}`);
+
+    if (failures.length) {
+      console.error("\nFailed URLs:");
+
+      failures.forEach((item) => {
+        console.error(item.url, "=>", item.error);
+      });
+
+      throw new Error(
+        `${failures.length} URL(s) failed prerendering.`
+      );
+    }
+
+    console.log("\nPrerendering completed successfully.");
 
   } finally {
     if (browser) {
@@ -229,6 +383,8 @@ async function prerender() {
 }
 
 prerender().catch((error) => {
-  console.error("Prerender build failed:", error);
+  console.error("\nPRERENDER BUILD FAILED:");
+  console.error(error);
+
   process.exit(1);
 });
