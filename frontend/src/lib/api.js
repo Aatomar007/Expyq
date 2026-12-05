@@ -5,18 +5,24 @@ const BACKEND_URL = (
   process.env.REACT_APP_BACKEND_URL ||
   "https://expyq-iyeh.onrender.com"
 ).replace(/\/+$/, "");
+
+// API URL
+export const API = `${BACKEND_URL}/api`;
+
+// Convert relative file paths into full backend URLs
 export const fileUrl = (url) => {
   if (!url) return "";
 
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    return url;
+  const value = String(url);
+
+  if (/^https?:\/\//i.test(value)) {
+    return value;
   }
 
-  return `${BACKEND_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+  return `${BACKEND_URL}/${value.replace(/^\/+/, "")}`;
 };
 
-export const API = `${BACKEND_URL}/api`;
-
+// Axios instance
 export const api = axios.create({
   baseURL: API,
   timeout: 65000,
@@ -61,15 +67,4 @@ export const errorText = (error) => {
     error?.message ||
     "Something went wrong. Please try again."
   );
-};
-
-// Convert relative file paths into full backend URLs
-export const fileUrl = (url) => {
-  if (!url) return "";
-
-  if (/^https?:\/\//i.test(url)) {
-    return url;
-  }
-
-  return `${BACKEND_URL}/${String(url).replace(/^\/+/, "")}`;
 };
