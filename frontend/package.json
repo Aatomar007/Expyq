@@ -63,7 +63,7 @@
   },
   "scripts": {
   "start": "craco start",
-  "build": "craco build && node scripts/prerender.js",
+  "build": "craco build && npx puppeteer browsers install chrome && node scripts/prerender.js"
   "test": "craco test"
 },
   "browserslist": {
