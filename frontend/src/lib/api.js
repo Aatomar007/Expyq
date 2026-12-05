@@ -1,3 +1,4 @@
+
 import axios from "axios";
 
 const BACKEND_URL = (
@@ -27,8 +28,7 @@ api.interceptors.request.use((config) => {
     console.warn("Unable to read admin token:", error);
   }
 
-  // For FormData, let the browser set multipart Content-Type
-  // with the correct boundary automatically.
+  // For FormData, let browser set multipart Content-Type
   if (
     typeof FormData !== "undefined" &&
     config.data instanceof FormData
@@ -52,4 +52,15 @@ export const errorText = (error) => {
     error?.message ||
     "Something went wrong. Please try again."
   );
+};
+
+// Convert relative file paths into full backend URLs
+export const fileUrl = (url) => {
+  if (!url) return "";
+
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+
+  return `${BACKEND_URL}/${String(url).replace(/^\/+/, "")}`;
 };
