@@ -6,10 +6,9 @@ const BACKEND_URL = (
   "https://expyq-iyeh.onrender.com"
 ).replace(/\/+$/, "");
 
-// API URL
 export const API = `${BACKEND_URL}/api`;
 
-// Extract Google Drive file ID
+// Extract Google Drive file ID from different URL formats
 const driveId = (url) => {
   if (!url) return null;
 
@@ -29,51 +28,74 @@ const driveId = (url) => {
   return null;
 };
 
-// Convert file paths into usable URLs
+// Generate PDF view/download URL
 export const fileUrl = (file, download = false) => {
   if (!file) return "";
 
-  // Support both string and paper object
+  // Paper object: use backend file route
   if (typeof file === "object") {
-    const path = file.file_path;
+    const hasFile = Boolean(
+      file.drive_file_id ||
+      file.drive_url ||
+      file.official_url ||
+      file.file_path
+    );
 
-    if (path) {
-      return fileUrl(path, download);
+    // Backend supports Google Drive and stored files
+    if (file.id && hasFile) {
+      return `${API}/papers/${encodeURIComponent(file.id)}/file${
+        download ? "?download=true" : ""
+      }`;
     }
 
-    file = file.official_url;
+    // Legacy file path support
+    if (file.file_path) {
+      return fileUrl(file.file_path, download);
+    }
+
+    // Legacy URL support
+    file =
+      file.drive_url ||
+      file.official_url ||
+      file.drive_file_id ||
+      "";
+
     if (!file) return "";
   }
 
   const value = String(file);
 
-  // Google Drive URL
+  // Google Drive URL or ID
   const id = driveId(value);
 
   if (id) {
-    return `https://drive.google.com/uc?export=${download ? "download" : "view"}&id=${id}`;
+    return `https://drive.google.com/uc?export=${
+      download ? "download" : "view"
+    }&id=${id}`;
   }
 
-  // Already an absolute URL
+  // Already a complete URL
   if (/^https?:\/\//i.test(value)) {
     return value;
   }
 
-  // Backend relative path
+  // Backend/local file path
   return `${BACKEND_URL}/${value.replace(/^\/+/, "")}`;
 };
 
-// Check whether paper can be downloaded
+// Check whether a paper has an attached PDF
 export const canDownload = (paper) => {
   if (!paper) return false;
 
   return Boolean(
+    paper.drive_file_id ||
+    paper.drive_url ||
     paper.file_path ||
-    driveId(paper.official_url)
+    paper.official_url
   );
 };
 
-// Hindi / English field selector
+// Select language-specific content
 export const pick = (lang, obj, field) => {
   if (!obj) return "";
 
@@ -84,7 +106,7 @@ export const pick = (lang, obj, field) => {
   );
 };
 
-// Axios instance
+// Axios API instance
 export const api = axios.create({
   baseURL: API,
   timeout: 65000,
@@ -105,7 +127,7 @@ api.interceptors.request.use((config) => {
     console.warn("Unable to read admin token:", error);
   }
 
-  // Let browser set multipart Content-Type
+  // Let browser set multipart/form-data boundary automatically
   if (
     typeof FormData !== "undefined" &&
     config.data instanceof FormData
@@ -121,7 +143,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Extract readable error message
+// Read API error message
 export const errorText = (error) => {
   return (
     error?.response?.data?.detail ||
