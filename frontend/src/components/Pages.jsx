@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+
 import {
   Search,
   LayoutGrid,
@@ -16,6 +17,10 @@ import { SocialBar, HighlightTiles } from './TopBanners';
 
 const SITE_URL = 'https://www.expyq.in';
 
+// --------------------------------------------------
+// Page title component
+// --------------------------------------------------
+
 export const PageTitle = ({ eyebrow, title, sub }) => (
   <div className="page-title">
     <p className="eyebrow">{eyebrow}</p>
@@ -24,7 +29,10 @@ export const PageTitle = ({ eyebrow, title, sub }) => (
   </div>
 );
 
+// --------------------------------------------------
 // Search helper
+// --------------------------------------------------
+
 const matches = (p, q) => {
   const searchText = [
     p?.title,
@@ -39,10 +47,13 @@ const matches = (p, q) => {
   return searchText.includes(q.trim().toLowerCase());
 };
 
+// --------------------------------------------------
 // SEO title and description
+// --------------------------------------------------
+
 export function useSeo(title, description) {
   useEffect(() => {
-    document.title = title;
+    document.title = title || 'ExPYQ';
 
     let meta = document.querySelector(
       'meta[name="description"]'
@@ -54,13 +65,18 @@ export function useSeo(title, description) {
       document.head.appendChild(meta);
     }
 
-    meta.content = description || '';
+    meta.content = (description || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
 
-    return () => {};
   }, [title, description]);
 }
 
+// --------------------------------------------------
 // Breadcrumb structured data
+// --------------------------------------------------
+
 export function useBreadcrumbSchema(items = []) {
   const json = JSON.stringify(items || []);
 
@@ -106,7 +122,10 @@ export function useBreadcrumbSchema(items = []) {
   }, [json]);
 }
 
+// --------------------------------------------------
 // Build paper counts once
+// --------------------------------------------------
+
 function usePaperCounts(papers = []) {
   return useMemo(() => {
     const counts = {};
@@ -122,7 +141,10 @@ function usePaperCounts(papers = []) {
   }, [papers]);
 }
 
+// --------------------------------------------------
 // Home page
+// --------------------------------------------------
+
 export function Home({
   data,
   lang,
@@ -135,8 +157,8 @@ export function Home({
   const paperCounts = usePaperCounts(data.papers);
 
   useSeo(
-    'ExPYQ – Official Previous Year Question Papers PDF',
-    'Download previous year question papers PDF of SSC, UPSC, Teaching, Banking, Railways and State exams in Hindi and English.'
+    'ExPYQ – Previous Year Question Papers PDF',
+    'Download previous year question papers PDF for SSC, UPSC, Teaching, Banking, Railways and State exams. Explore exam-wise papers for preparation.'
   );
 
   const results = useMemo(() => {
@@ -292,7 +314,10 @@ export function Home({
   );
 }
 
+// --------------------------------------------------
 // Latest papers
+// --------------------------------------------------
+
 const TILE_COLORS = [
   '#e53935',
   '#ef6c00',
@@ -358,7 +383,10 @@ function LatestStrip({ data, lang, t }) {
   );
 }
 
+// --------------------------------------------------
 // Category card
+// --------------------------------------------------
+
 function CategoryBox({
   c,
   lang,
@@ -430,7 +458,10 @@ function CategoryBox({
   );
 }
 
+// --------------------------------------------------
 // Category page
+// --------------------------------------------------
+
 export function CategoryPage({
   data,
   lang,
@@ -460,9 +491,15 @@ export function CategoryPage({
     .filter(Boolean)
     .join(', ');
 
+  const categoryDescription = (
+    cat
+      ? `Download ${categoryName} previous year question papers and exam-wise preparation papers${examNames ? ` including ${examNames}` : ''}.`
+      : 'Explore previous year question papers and exam preparation resources on ExPYQ.'
+  ).slice(0, 160);
+
   useSeo(
     `${categoryName} Previous Year Papers PDF – ExPYQ`,
-    `Download previous year question papers of ${examNames || categoryName}.`
+    categoryDescription
   );
 
   useBreadcrumbSchema(
@@ -512,6 +549,7 @@ export function CategoryPage({
 
             const about =
               pick(lang, exam, 'about') ||
+              pick(lang, exam, 'description') ||
               exam.description ||
               '';
 
@@ -548,7 +586,10 @@ export function CategoryPage({
   );
 }
 
+// --------------------------------------------------
 // Exam page
+// --------------------------------------------------
+
 export function ExamPage({
   data,
   lang,
@@ -603,15 +644,26 @@ export function ExamPage({
   const categoryName =
     pick(lang, cat, 'name') || 'Category';
 
-  const about = pick(lang, exam, 'about');
+  const about =
+    pick(lang, exam, 'about') || '';
+
+  const examDescription =
+    pick(lang, exam, 'description') ||
+    exam?.description ||
+    '';
+
+  const seoDescription = (
+    about ||
+    examDescription ||
+    `Download ${examName} previous year question papers PDF and explore available exam papers on ExPYQ.`
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
 
   useSeo(
     `${examName} Previous Year Question Papers PDF Download – ExPYQ`,
-    (
-      exam?.about ||
-      exam?.description ||
-      `Download ${examName} previous year question papers PDF.`
-    ).slice(0, 160)
+    seoDescription
   );
 
   useBreadcrumbSchema(
@@ -702,9 +754,9 @@ export function ExamPage({
             {about}
           </div>
         ) : (
-          exam.description && (
+          examDescription && (
             <div className="about-block">
-              {exam.description}
+              {examDescription}
             </div>
           )
         )}
@@ -772,7 +824,10 @@ export function ExamPage({
   );
 }
 
+// --------------------------------------------------
 // Saved papers page
+// --------------------------------------------------
+
 export function SavedPage({
   data,
   lang,
