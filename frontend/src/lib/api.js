@@ -130,16 +130,3 @@ export const errorText = (error) => {
     "Something went wrong. Please try again."
   );
 };
-
-// Get Hindi or English field according to selected language
-export const pick = (lang, obj, field) => {
-  if (!obj) return "";
-
-  if (lang === "hi" && obj[`${field}_hi`]) {
-    return obj[`${field}_hi`];
-  }
-
-  return obj[field] || "";
-};
-
-
