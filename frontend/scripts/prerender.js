@@ -3,7 +3,8 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 
-const puppeteer = require("puppeteer");
+const chromium = require("@sparticuz/chromium");
+const puppeteer = require("puppeteer-core");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
 const BASE_URL = "https://expyq.in";
@@ -145,18 +146,18 @@ async function prerender() {
   let browser;
 
   try {
-    console.log("Launching Puppeteer...");
+    console.log("Launching Chromium for Vercel...");
+
+    const executablePath = await chromium.executablePath();
 
     browser = await puppeteer.launch({
-      headless: true,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage"
-      ]
+      args: chromium.args,
+      defaultViewport: chromium.defaultViewport,
+      executablePath,
+      headless: chromium.headless
     });
 
-    console.log("Puppeteer launched successfully.");
+    console.log("Chromium launched successfully.");
 
     const page = await browser.newPage();
 
