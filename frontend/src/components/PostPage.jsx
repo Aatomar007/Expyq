@@ -21,6 +21,8 @@ const INFO_KEYS = [
   'eligibility'
 ];
 
+const SITE_NAME = 'ExPYQ';
+
 // --------------------------------------------------
 // Post Page
 // --------------------------------------------------
@@ -56,16 +58,44 @@ export function PostPage({ data, lang, t }) {
     };
   }, [id]);
 
+  // Language-aware content
+  const postTitle = post
+    ? (
+        pick(lang, post, 'title') ||
+        post.title ||
+        'Post'
+      )
+    : 'Post not found';
+
+  const postShortInfo = post
+    ? (
+        pick(lang, post, 'short_info') ||
+        post.short_info ||
+        ''
+      )
+    : '';
+
+  const postDetails = post
+    ? (
+        pick(lang, post, 'details') ||
+        post.details ||
+        ''
+      )
+    : '';
+
   // SEO metadata
+  const seoDescription = (
+    postShortInfo ||
+    postDetails ||
+    `Read ${postTitle} and important updates on ExPYQ.`
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+
   useSeo(
-    post
-      ? `${pick(lang, post, 'title') || post.title || 'Post'} – ExPYQ`
-      : 'ExPYQ',
-    (
-      post?.short_info ||
-      post?.details ||
-      ''
-    ).slice(0, 160)
+    `${postTitle} – ${SITE_NAME}`,
+    seoDescription
   );
 
   // Pre-render readiness signal
@@ -112,11 +142,14 @@ export function PostPage({ data, lang, t }) {
     ? post.links
     : [];
 
-  const info = INFO_KEYS.filter(
-    (key) =>
-      typeof post[key] === 'string' &&
-      post[key].trim()
-  );
+  const info = INFO_KEYS.filter((key) => {
+    const value = pick(lang, post, key) || post[key];
+
+    return (
+      typeof value === 'string' &&
+      value.trim()
+    );
+  });
 
   const updatedDate = post.updated_at
     ? post.updated_at.slice(0, 10)
@@ -156,24 +189,24 @@ export function PostPage({ data, lang, t }) {
         </p>
 
         <h1>
-          {pick(lang, post, 'title')}
+          {postTitle}
         </h1>
 
-        {post.short_info && (
+        {postShortInfo && (
           <p
             className="post-short"
             data-testid="post-short-info"
           >
-            {post.short_info}
+            {postShortInfo}
           </p>
         )}
 
-        {post.details && (
+        {postDetails && (
           <div
             className="about-block"
             data-testid="post-details-text"
           >
-            {post.details}
+            {postDetails}
           </div>
         )}
       </header>
@@ -187,7 +220,10 @@ export function PostPage({ data, lang, t }) {
               data-testid={`post-info-${key}`}
             >
               <h3>{t[key]}</h3>
-              <div>{post[key]}</div>
+
+              <div>
+                {pick(lang, post, key) || post[key]}
+              </div>
             </div>
           ))}
         </div>
@@ -259,17 +295,46 @@ export function SectionPage({ data, lang, t }) {
     (post) => post.section_id === id
   );
 
-  // SEO metadata
-  useSeo(
-    `${pick(lang, section, 'name') || 'Section'} – ExPYQ`,
-    (
-      `${pick(lang, section, 'name') || ''}: ` +
-      posts
-        .slice(0, 5)
-        .map((post) => pick(lang, post, 'title'))
+  const sectionName = section
+    ? (
+        pick(lang, section, 'name') ||
+        section.name ||
+        'Section'
+      )
+    : 'Section not found';
+
+  const sectionDescription = posts
+    .slice(0, 5)
+    .map((post) => {
+      const title =
+        pick(lang, post, 'title') ||
+        post.title ||
+        '';
+
+      const description =
+        pick(lang, post, 'short_info') ||
+        post.short_info ||
+        '';
+
+      return [title, description]
         .filter(Boolean)
-        .join(', ')
-    ).slice(0, 160)
+        .join(': ');
+    })
+    .filter(Boolean)
+    .join('. ');
+
+  // SEO metadata
+  const seoDescription = (
+    sectionDescription ||
+    `Explore ${sectionName} articles, updates and useful study information on ExPYQ.`
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+
+  useSeo(
+    `${sectionName} – ${SITE_NAME}`,
+    seoDescription
   );
 
   // Pre-render readiness signal
@@ -303,7 +368,7 @@ export function SectionPage({ data, lang, t }) {
 
       <PageTitle
         eyebrow={t.library}
-        title={pick(lang, section, 'name')}
+        title={sectionName}
         sub={`${posts.length}`}
       />
 
@@ -312,32 +377,43 @@ export function SectionPage({ data, lang, t }) {
       ) : (
         <div className="exam-list">
 
-          {posts.map((post) => (
-            <Link
-              to={`/post/${post.id}`}
-              className="exam-card"
-              key={post.id}
-              data-testid={`section-post-${post.id}`}
-            >
-              <div>
-                <strong>
-                  {pick(lang, post, 'title')}
-                </strong>
+          {posts.map((post) => {
+            const title =
+              pick(lang, post, 'title') ||
+              post.title;
 
-                <p>{post.short_info}</p>
-              </div>
+            const shortInfo =
+              pick(lang, post, 'short_info') ||
+              post.short_info ||
+              '';
 
-              <span className="exam-count">
-                {post.updated_at
-                  ? post.updated_at.slice(0, 10)
-                  : ''}
-              </span>
+            return (
+              <Link
+                to={`/post/${post.id}`}
+                className="exam-card"
+                key={post.id}
+                data-testid={`section-post-${post.id}`}
+              >
+                <div>
+                  <strong>
+                    {title}
+                  </strong>
 
-              <span className="exam-go">
-                →
-              </span>
-            </Link>
-          ))}
+                  <p>{shortInfo}</p>
+                </div>
+
+                <span className="exam-count">
+                  {post.updated_at
+                    ? post.updated_at.slice(0, 10)
+                    : ''}
+                </span>
+
+                <span className="exam-go">
+                  →
+                </span>
+              </Link>
+            );
+          })}
 
         </div>
       )}
