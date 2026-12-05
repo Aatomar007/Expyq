@@ -6,7 +6,7 @@ const http = require("http");
 const puppeteer = require("puppeteer");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
-const BASE_URL = "https://www.expyq.in";
+const BASE_URL = "https://expyq.in";
 const PORT = 4173;
 
 const EXCLUDED_PATHS = ["/admin", "/saved"];
