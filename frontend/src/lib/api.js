@@ -9,17 +9,79 @@ const BACKEND_URL = (
 // API URL
 export const API = `${BACKEND_URL}/api`;
 
-// Convert relative file paths into full backend URLs
-export const fileUrl = (url) => {
-  if (!url) return "";
+// Extract Google Drive file ID
+const driveId = (url) => {
+  if (!url) return null;
 
   const value = String(url);
 
+  const patterns = [
+    /\/file\/d\/([a-zA-Z0-9_-]+)/,
+    /[?&]id=([a-zA-Z0-9_-]+)/,
+    /\/d\/([a-zA-Z0-9_-]+)/
+  ];
+
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (match) return match[1];
+  }
+
+  return null;
+};
+
+// Convert file paths into usable URLs
+export const fileUrl = (file, download = false) => {
+  if (!file) return "";
+
+  // Support both string and paper object
+  if (typeof file === "object") {
+    const path = file.file_path;
+
+    if (path) {
+      return fileUrl(path, download);
+    }
+
+    file = file.official_url;
+    if (!file) return "";
+  }
+
+  const value = String(file);
+
+  // Google Drive URL
+  const id = driveId(value);
+
+  if (id) {
+    return `https://drive.google.com/uc?export=${download ? "download" : "view"}&id=${id}`;
+  }
+
+  // Already an absolute URL
   if (/^https?:\/\//i.test(value)) {
     return value;
   }
 
+  // Backend relative path
   return `${BACKEND_URL}/${value.replace(/^\/+/, "")}`;
+};
+
+// Check whether paper can be downloaded
+export const canDownload = (paper) => {
+  if (!paper) return false;
+
+  return Boolean(
+    paper.file_path ||
+    driveId(paper.official_url)
+  );
+};
+
+// Hindi / English field selector
+export const pick = (lang, obj, field) => {
+  if (!obj) return "";
+
+  return (
+    (lang === "hi" && obj[`${field}_hi`]) ||
+    obj[field] ||
+    ""
+  );
 };
 
 // Axios instance
@@ -43,7 +105,7 @@ api.interceptors.request.use((config) => {
     console.warn("Unable to read admin token:", error);
   }
 
-  // For FormData, let browser set multipart Content-Type
+  // Let browser set multipart Content-Type
   if (
     typeof FormData !== "undefined" &&
     config.data instanceof FormData
