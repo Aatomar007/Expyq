@@ -5,6 +5,15 @@ const BACKEND_URL = (
   process.env.REACT_APP_BACKEND_URL ||
   "https://expyq-iyeh.onrender.com"
 ).replace(/\/+$/, "");
+export const fileUrl = (url) => {
+  if (!url) return "";
+
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+
+  return `${BACKEND_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+};
 
 export const API = `${BACKEND_URL}/api`;
 
