@@ -68,26 +68,22 @@ function DynamicCanonical() {
     const path =
       location.pathname.replace(/\/+$/, '') || '/';
 
-    const noIndexPaths = [
-      '/saved',
-      '/admin'
-    ];
+    const noIndexPaths = ['/saved', '/admin'];
 
-    let canonical = document.querySelector(
+    const existingCanonical = document.querySelector(
       'link[rel="canonical"]'
     );
 
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonical);
-    }
-
-    let robots = document.querySelector(
+    const existingRobots = document.querySelector(
       'meta[name="robots"]'
     );
 
+    // Private pages should not be indexed.
     if (noIndexPaths.includes(path)) {
+      existingCanonical?.remove();
+
+      let robots = existingRobots;
+
       if (!robots) {
         robots = document.createElement('meta');
         robots.name = 'robots';
@@ -99,19 +95,23 @@ function DynamicCanonical() {
         'noindex, follow'
       );
 
-      canonical.removeAttribute('href');
-
       return;
     }
 
-    if (robots) {
-      robots.remove();
+    // Public pages get a self-referencing canonical URL.
+    let canonical = existingCanonical;
+
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
     }
 
-    canonical.setAttribute(
-      'href',
-      `https://www.expyq.in${path}`
-    );
+    canonical.href =
+      `https://www.expyq.in${path}`;
+
+    // Remove noindex from public pages.
+    existingRobots?.remove();
   }, [location.pathname]);
 
   return null;
@@ -141,7 +141,8 @@ const readCache = () => {
     return cached
       ? { ...EMPTY, ...cached }
       : EMPTY;
-  } catch {
+  } catch (error) {
+    console.warn('Unable to read website cache:', error);
     return EMPTY;
   }
 };
@@ -254,6 +255,7 @@ function Header({
           aria-label="Change language"
         >
           <Languages size={16} />
+
           {lang === 'en' ? 'हिंदी' : 'EN'}
         </button>
       </nav>
@@ -262,11 +264,31 @@ function Header({
 }
 
 // --------------------------------------------------
+// Not Found Page
+// --------------------------------------------------
+
+function NotFoundPage() {
+  return (
+    <section className="content">
+      <h1>Page not found</h1>
+
+      <p>
+        The page you are looking for does not exist.
+      </p>
+
+      <Link to="/">
+        Go to Homepage
+      </Link>
+    </section>
+  );
+}
+
+// --------------------------------------------------
 // Main application
 // --------------------------------------------------
 
 export default function App() {
-  // Keep the initial render deterministic.
+  // Keep initial render deterministic.
   const [lang, setLang] = useState('en');
 
   const [data, setData] = useState(getInitialData);
@@ -277,13 +299,13 @@ export default function App() {
     dataRef.current = data;
   }, [data]);
 
-  // User preferences are loaded after the initial render.
+  // User preferences
   const [saved, setSaved] = useState([]);
 
   const [preferencesReady, setPreferencesReady] =
     useState(false);
 
-  // Pre-render readiness state.
+  // Pre-render readiness
   const [dataLoaded, setDataLoaded] = useState(false);
 
   const [loadingError, setLoadingError] =
@@ -534,6 +556,11 @@ export default function App() {
                     refresh={refresh}
                   />
                 }
+              />
+
+              <Route
+                path="*"
+                element={<NotFoundPage />}
               />
             </Routes>
           </Suspense>
