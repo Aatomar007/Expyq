@@ -1,9 +1,9 @@
+
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
 
-const puppeteer = require("puppeteer-core");
-const chromium = require("@sparticuz/chromium");
+const puppeteer = require("puppeteer");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
 const BASE_URL = "https://www.expyq.in";
@@ -145,21 +145,18 @@ async function prerender() {
   let browser;
 
   try {
-    console.log("Launching Chromium...");
+    console.log("Launching Puppeteer...");
 
     browser = await puppeteer.launch({
+      headless: true,
       args: [
-        ...chromium.args,
         "--no-sandbox",
         "--disable-setuid-sandbox",
         "--disable-dev-shm-usage"
-      ],
-      defaultViewport: chromium.defaultViewport,
-      executablePath: await chromium.executablePath(),
-      headless: true
+      ]
     });
 
-    console.log("Chromium launched successfully.");
+    console.log("Puppeteer launched successfully.");
 
     const page = await browser.newPage();
 
@@ -168,7 +165,6 @@ async function prerender() {
 
     for (const url of urls) {
       const parsedUrl = new URL(url);
-
       const pathname = parsedUrl.pathname;
 
       const localUrl =
@@ -187,7 +183,6 @@ async function prerender() {
           { timeout: 15000 }
         );
 
-        // Allow React and SEO metadata to render.
         await new Promise((resolve) =>
           setTimeout(resolve, 1500)
         );
@@ -204,10 +199,7 @@ async function prerender() {
           recursive: true
         });
 
-        const outputFile = path.join(
-          outputDir,
-          "index.html"
-        );
+        const outputFile = path.join(outputDir, "index.html");
 
         fs.writeFileSync(outputFile, html, "utf8");
 
