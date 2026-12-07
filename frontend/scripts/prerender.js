@@ -12,7 +12,6 @@ const PORT = 4173;
 
 const ALLOWED_HOSTS = new Set([
   "www.expyq.in",
-  "expyq.in"
 ]);
 
 const EXCLUDED_PATHS = ["/admin", "/saved"];
