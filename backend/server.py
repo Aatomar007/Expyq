@@ -597,7 +597,7 @@ async def google_drive_callback(
         <body style="font-family:Arial;text-align:center;padding:50px">
             <h2>Google Drive Connected Successfully!</h2>
             <p>Your Google account is now connected to ExPYQ.</p>
-            <a href="https://expyq.in/admin">Open Admin Panel</a>
+            <a href="https://www.expyq.in/admin">Open Admin Panel</a>
         </body>
         </html>
         """)
