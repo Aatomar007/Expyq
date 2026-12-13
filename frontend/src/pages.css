@@ -79,7 +79,7 @@ a.category{text-decoration:none;color:inherit}
 
 @media(max-width:900px){.admin-grid{grid-template-columns:1fr}.admin-side{position:static;max-height:none}.exam-card{grid-template-columns:1fr}.exam-hero{padding:24px 20px}}
 @media(max-width:600px){.panel .two{grid-template-columns:1fr}.pyq-filters .searchline{min-width:0;flex:1}.topbar nav a,.topbar nav button{padding:8px 7px;font-size:11px}}
-.hero{padding:48px 9% 52px}
+.hero{padding:32px 9% 34px}
 .hero:after{display:none}
 .hero h1{font-size:clamp(26px,3.4vw,42px);letter-spacing:-1px}
 .cat-boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start}
