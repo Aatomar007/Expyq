@@ -381,6 +381,7 @@ function LatestStrip({ data, lang, t }) {
 // Category card
 // --------------------------------------------------
 
+
 function CategoryBox({
   c,
   lang,
@@ -405,6 +406,9 @@ function CategoryBox({
     return list;
   }, [data.exams, c.id, pinned]);
 
+  const visibleExams = exams.slice(0, 5);
+  const hasMoreExams = exams.length > 5;
+
   return (
     <div
       className={`cat-box ${pinned ? 'is-pinned' : ''}`}
@@ -425,7 +429,7 @@ function CategoryBox({
         </p>
       ) : (
         <ul>
-          {exams.map((exam) => (
+          {visibleExams.map((exam) => (
             <li key={exam.id}>
               <Link
                 to={`/exam/${exam.id}`}
@@ -443,6 +447,17 @@ function CategoryBox({
         </ul>
       )}
 
+      {hasMoreExams && (
+        <Link
+          to={`/category/${c.id}`}
+          className="cat-box-more"
+          data-testid={`category-see-more-${c.id}`}
+        >
+          {lang === 'hi' ? 'और देखें' : 'See more'}
+          <span aria-hidden="true"> →</span>
+        </Link>
+      )}
+
       {c.eligibility && (
         <small className="cat-box-foot">
           {c.eligibility}
@@ -451,6 +466,7 @@ function CategoryBox({
     </div>
   );
 }
+
 
 // --------------------------------------------------
 // Category page
