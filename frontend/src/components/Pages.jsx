@@ -12,7 +12,6 @@ import {
 
 import { PaperTable, Empty } from './PaperTable';
 import { pick } from '../lib/api';
-import { HomeColumns } from './HomeColumns';
 import { SocialBar, HighlightTiles } from './TopBanners';
 
 const SITE_URL = 'https://www.expyq.in';
@@ -201,11 +200,6 @@ export function Home({
           lang={lang}
         />
 
-        <HomeColumns
-          data={data}
-          lang={lang}
-          t={t}
-        />
       </section>
 
       <section className="hero">
