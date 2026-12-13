@@ -9,6 +9,7 @@ import os
 import uuid
 import logging
 import re
+import unicodedata
 import bcrypt
 import jwt
 import requests
@@ -859,6 +860,59 @@ class SiteSettings(BaseModel):
 # --------------------------------------------------
 # HELPERS
 # --------------------------------------------------
+
+
+def slugify_text(value: str) -> str:
+    """Convert a name into a clean URL slug."""
+    value = unicodedata.normalize(
+        'NFKD',
+        str(value or '')
+    )
+
+    value = value.encode(
+        'ascii',
+        'ignore'
+    ).decode('ascii')
+
+    value = value.lower().strip()
+
+    value = re.sub(
+        r'[^a-z0-9]+',
+        '-',
+        value
+    )
+
+    return value.strip('-') or 'item'
+
+
+async def generate_unique_slug(
+    collection,
+    value: str,
+    exclude_id: Optional[str] = None
+) -> str:
+    """Generate a unique slug without overwriting existing records."""
+
+    base = slugify_text(value)
+    candidate = base
+    counter = 2
+
+    while True:
+        query = {'url_slug': candidate}
+
+        if exclude_id:
+            query['id'] = {'$ne': exclude_id}
+
+        existing = await db[collection].find_one(
+            query,
+            {'_id': 1}
+        )
+
+        if not existing:
+            return candidate
+
+        candidate = f'{base}-{counter}'
+        counter += 1
+
 
 def clean_links(links: List[PostLink]):
     output = []
