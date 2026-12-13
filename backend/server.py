@@ -780,6 +780,7 @@ class Paper(BaseModel):
     )
 
     exam_id: str
+    url_slug: str = ''
     title: str
     year: int
     subject: str = 'General'
