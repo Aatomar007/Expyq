@@ -264,9 +264,6 @@ export function Home({
           className="pyq-section"
           data-testid="pyq-section"
         >
-          <h2 className="pyq-section-title">
-            {t.pyqSection}
-          </h2>
 
           {pinned.length > 0 && (
             <div
@@ -286,12 +283,6 @@ export function Home({
               ))}
             </div>
           )}
-
-          <PageTitle
-            eyebrow={t.browse}
-            title={t.categories}
-            sub={`${rest.length} ${t.categories} · ${data.exams.length} ${t.exams} · ${data.papers.length} ${t.papers}`}
-          />
 
           <div className="cat-boxes">
             {rest.map((category) => (
