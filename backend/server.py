@@ -727,6 +727,7 @@ class Category(BaseModel):
     )
 
     slug: str
+    url_slug: str = ''
     name: str
     name_hi: str = ''
     eligibility: str = ''
@@ -749,6 +750,7 @@ class Exam(BaseModel):
     )
 
     category_id: str
+    url_slug: str = ''
     name: str
     name_hi: str = ''
     description: str = ''
