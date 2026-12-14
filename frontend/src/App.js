@@ -68,22 +68,22 @@ function SeoItemRoute(props) {
 
   const category = data.categories.find(
     (item) =>
-      (item.url_slug || item.slug) === categorySlug
+      (item.url_slug || item.slug || item.id) === categorySlug
   );
 
   const exam = category
     ? data.exams.find(
         (item) =>
           item.category_id === category.id &&
-          (item.url_slug || item.slug) === itemSlug
+          (item.url_slug || item.slug || item.id) === itemSlug
       )
     : null;
 
   const paper = category
     ? data.papers.find((item) => {
-        if ((item.url_slug || item.slug) !== itemSlug) {
-          return false;
-        }
+        if ((item.url_slug || item.slug || item.id) !== itemSlug) {
+  return false;
+}
 
         return data.exams.some(
           (examItem) =>
@@ -132,8 +132,7 @@ function DynamicCanonical() {
   const location = useLocation();
 
   useEffect(() => {
-    const path =
-      location.pathname.replace(/\/+$/, '') || '/';
+    const path = location.pathname || '/';
 
     const noIndexPaths = ['/saved', '/admin'];
 
