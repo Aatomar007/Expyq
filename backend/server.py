@@ -1167,9 +1167,13 @@ async def create_category(
     _=Depends(require_admin)
 ):
     obj = Category(
-        slug=uuid.uuid4().hex[:8],
-        **payload.model_dump()
-    )
+    slug=uuid.uuid4().hex[:8],
+    url_slug=await generate_unique_slug(
+        'categories',
+        payload.name
+    ),
+    **payload.model_dump()
+)
 
     await db.categories.insert_one(
         obj.model_dump()
@@ -1260,7 +1264,13 @@ async def create_exam(
     payload: ExamIn,
     _=Depends(require_admin)
 ):
-    obj = Exam(**payload.model_dump())
+    obj = Exam(
+    **payload.model_dump(),
+    url_slug=await generate_unique_slug(
+        'exams',
+        payload.name
+    )
+)
 
     await db.exams.insert_one(
         obj.model_dump()
@@ -1356,9 +1366,25 @@ async def create_paper(
         'id': exam_id
     }):
         raise HTTPException(404, 'Exam not found')
+        
+    exam_doc = await db.exams.find_one(
+    {'id': exam_id},
+    {'_id': 0, 'name': 1}
+)
 
+    paper_slug_base = ' '.join(filter(None, [
+    exam_doc.get('name', '') if exam_doc else '',
+    title,
+    str(year)
+]))
+
+    paper_url_slug = await generate_unique_slug(
+    'papers',
+    paper_slug_base
+)
     base = {
         'exam_id': exam_id,
+        'url_slug': paper_url_slug,
         'title': title,
         'year': year,
         'subject': subject or 'General',
