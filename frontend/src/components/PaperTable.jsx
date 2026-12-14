@@ -36,11 +36,13 @@ function getPaperDetailPath(paper, data) {
 
   if (!category) return null;
 
-  const categorySlug =
-    category.url_slug || category.slug;
+  // Fall back to legacy IDs so older records
+// still receive a working detail route.
+const categorySlug =
+  category.url_slug || category.slug || category.id;
 
-  const paperSlug =
-    paper.url_slug || paper.slug;
+const paperSlug =
+  paper.url_slug || paper.slug || paper.id;
 
   if (!categorySlug || !paperSlug) return null;
 
