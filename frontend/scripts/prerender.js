@@ -275,7 +275,7 @@ async function prerender() {
         `http://127.0.0.1:${PORT}${pathname}${item.search}`;
 
       const expectedCanonical =
-        new URL(normalizePath(pathname), BASE_URL).href;
+  new URL(pathname || '/', BASE_URL).href;
 
       const page = await browser.newPage();
 
