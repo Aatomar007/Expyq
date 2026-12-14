@@ -74,7 +74,7 @@ export function Home({ data, lang, t, saved, toggleSave }) {
       <div className="hero-search"><Search size={21} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} data-testid="global-search-input" aria-label={t.search} /></div>
     </div></section>
     <section className="content">
-      {query.trim() && <div className="search-results" data-testid="search-results"><PageTitle eyebrow={t.results} title={`${results.length} ${t.papers}`} /><PaperTable list={results} t={t} saved={saved} toggleSave={toggleSave} examName={examName} /></div>}
+      {query.trim() && <div className="search-results" data-testid="search-results"><PageTitle eyebrow={t.results} title={`${results.length} ${t.papers}`} /><PaperTable list={results} t={t} saved={saved} toggleSave={toggleSave} examName={examName} data={data} /></div>}
       <div className="pyq-section" data-testid="pyq-section">
         {pinned.length > 0 && <div className="cat-boxes pinned-boxes" data-testid="pinned-categories">{pinned.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} paperCounts={counts} pinned />)}</div>}
         <div className="cat-boxes">{rest.map((c) => <CategoryBox key={c.id} c={c} lang={lang} t={t} data={data} paperCounts={counts} />)}</div>
@@ -153,7 +153,7 @@ export function ExamPage({ data, lang, t, saved, toggleSave }) {
       <div className="searchline"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={lang === 'hi' ? 'प्रश्नपत्र खोजें' : 'Search papers'} data-testid="paper-search-input" aria-label={lang === 'hi' ? 'प्रश्नपत्र खोजें' : 'Search papers'} /></div>
       <select value={year} onChange={(e) => setYear(e.target.value)} data-testid="year-filter" aria-label={t.allYears}><option value="">{t.allYears}</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
     </div></div>
-    <PaperTable list={list} t={t} saved={saved} toggleSave={toggleSave} />
+    <PaperTable list={list} t={t} saved={saved} toggleSave={toggleSave} data={data} />
   </section>;
 }
 
@@ -183,7 +183,7 @@ export function PaperDetailPage({ data, lang, t, saved = [], toggleSave }) {
         {toggleSave && <button type="button" className="button" onClick={() => toggleSave(paper)} aria-pressed={isSaved}>{isSaved ? 'Saved' : 'Save paper'}</button>}
       </div>
     </header>
-    <div className="paper-detail-related"><h2>More papers from {examName}</h2><PaperTable list={data.papers.filter((p) => p.exam_id === exam.id && p.id !== paper.id).slice(0, 10)} t={t} saved={saved} toggleSave={toggleSave} /></div>
+    <div className="paper-detail-related"><h2>More papers from {examName}</h2><PaperTable list={data.papers.filter((p) => p.exam_id === exam.id && p.id !== paper.id).slice(0, 10)} t={t} saved={saved} toggleSave={toggleSave} data={data} /></div>
   </section>;
 }
 
@@ -191,6 +191,6 @@ export function SavedPage({ data, lang, t, saved, toggleSave }) {
   const examName = (paper) => pick(lang, data.exams.find((e) => e.id === paper.exam_id), 'name');
   return <section className="content">
     <PageTitle eyebrow={t.saved} title={t.saved} sub={saved.length ? `${saved.length} ${t.papers}` : t.noSaved} />
-    {!saved.length ? <Empty title={t.noSaved} /> : <PaperTable list={saved} t={t} saved={saved} toggleSave={toggleSave} examName={examName} />}
+    {!saved.length ? <Empty title={t.noSaved} /> : <PaperTable list={saved} t={t} saved={saved} toggleSave={toggleSave} examName={examName} data={data} />}
   </section>;
 }
