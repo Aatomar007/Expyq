@@ -1,5 +1,7 @@
 
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+
 import {
   Bookmark,
   BookmarkCheck,
@@ -18,14 +20,41 @@ export const Empty = ({ title, hint }) => (
   </div>
 );
 
+// Get individual paper SEO URL
+function getPaperDetailPath(paper, data) {
+  if (!paper || !data) return null;
+
+  const exam = (data.exams || []).find(
+    (item) => item.id === paper.exam_id
+  );
+
+  if (!exam) return null;
+
+  const category = (data.categories || []).find(
+    (item) => item.id === exam.category_id
+  );
+
+  if (!category) return null;
+
+  const categorySlug =
+    category.url_slug || category.slug;
+
+  const paperSlug =
+    paper.url_slug || paper.slug;
+
+  if (!categorySlug || !paperSlug) return null;
+
+  return `/${categorySlug}/${paperSlug}`;
+}
+
 export function PaperTable({
   list = [],
   t,
   saved = [],
   toggleSave,
-  examName
+  examName,
+  data
 }) {
-  // Faster saved-paper lookup
   const savedIds = useMemo(
     () => new Set(saved.map((paper) => paper.id)),
     [saved]
@@ -69,6 +98,7 @@ export function PaperTable({
             isSaved={savedIds.has(paper.id)}
             toggleSave={toggleSave}
             examName={examName?.(paper)}
+            detailPath={getPaperDetailPath(paper, data)}
           />
         ))}
       </div>
@@ -81,9 +111,11 @@ function PaperRow({
   t,
   isSaved,
   toggleSave,
-  examName
+  examName,
+  detailPath
 }) {
   const viewUrl = fileUrl(p);
+
   const downloadUrl = canDownload(p)
     ? fileUrl(p, true)
     : null;
@@ -95,14 +127,27 @@ function PaperRow({
       data-testid={`paper-row-${p.id}`}
     >
       <span className="year-cell" role="cell">
-        {p.year}
+        {p.year || '—'}
       </span>
 
       <div className="paper-title-cell" role="cell">
         <div className="pdf-icon">PDF</div>
 
         <div>
-          <h3>{p.title}</h3>
+          {detailPath ? (
+            <h3>
+              <Link
+                to={detailPath}
+                className="paper-detail-link"
+                data-testid={`paper-detail-${p.id}`}
+                aria-label={`Open details for ${p.title}`}
+              >
+                {p.title}
+              </Link>
+            </h3>
+          ) : (
+            <h3>{p.title}</h3>
+          )}
 
           {examName && (
             <small className="exam-chip">
@@ -160,9 +205,7 @@ function PaperRow({
           className="save-btn"
           onClick={() => toggleSave(p)}
           data-testid={`save-paper-${p.id}`}
-          aria-label={
-            isSaved ? t.remove : t.save
-          }
+          aria-label={isSaved ? t.remove : t.save}
           aria-pressed={isSaved}
         >
           {isSaved ? (
