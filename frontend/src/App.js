@@ -1,4 +1,3 @@
-
 import {
   lazy,
   Suspense,
@@ -14,7 +13,8 @@ import {
   Route,
   NavLink,
   Link,
-  useLocation
+  useLocation,
+  useParams
 } from 'react-router-dom';
 
 import {
@@ -36,6 +36,7 @@ import {
   Home,
   CategoryPage,
   ExamPage,
+  PaperDetailPage,
   SavedPage
 } from './components/Pages';
 
@@ -58,7 +59,73 @@ const SectionPage = lazy(
 );
 
 // --------------------------------------------------
-// Canonical URL and robots metadata
+// SEO URL Resolver
+// --------------------------------------------------
+
+function SeoItemRoute(props) {
+  const { categorySlug, itemSlug } = useParams();
+  const { data } = props;
+
+  const category = data.categories.find(
+    (item) =>
+      (item.url_slug || item.slug) === categorySlug
+  );
+
+  const exam = category
+    ? data.exams.find(
+        (item) =>
+          item.category_id === category.id &&
+          (item.url_slug || item.slug) === itemSlug
+      )
+    : null;
+
+  const paper = category
+    ? data.papers.find((item) => {
+        if ((item.url_slug || item.slug) !== itemSlug) {
+          return false;
+        }
+
+        return data.exams.some(
+          (examItem) =>
+            examItem.id === item.exam_id &&
+            examItem.category_id === category.id
+        );
+      })
+    : null;
+
+  if (exam) {
+    return <ExamPage {...props} />;
+  }
+
+  if (paper) {
+    return <PaperDetailPage {...props} />;
+  }
+
+  if (
+    !data.categories.length &&
+    !data.exams.length &&
+    !data.papers.length
+  ) {
+    return (
+      <section className="content">
+        <p className="muted">Loading…</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="content">
+      <h1>Page not found</h1>
+      <p>
+        The requested exam or question paper could not be found.
+      </p>
+      <Link to="/">Go to Homepage</Link>
+    </section>
+  );
+}
+
+// --------------------------------------------------
+// Canonical URL and Robots
 // --------------------------------------------------
 
 function DynamicCanonical() {
@@ -78,7 +145,6 @@ function DynamicCanonical() {
       'meta[name="robots"]'
     );
 
-    // Private pages should not be indexed.
     if (noIndexPaths.includes(path)) {
       existingCanonical?.remove();
 
@@ -90,15 +156,10 @@ function DynamicCanonical() {
         document.head.appendChild(robots);
       }
 
-      robots.setAttribute(
-        'content',
-        'noindex, follow'
-      );
-
+      robots.setAttribute('content', 'noindex, follow');
       return;
     }
 
-    // Public pages get a self-referencing canonical URL.
     let canonical = existingCanonical;
 
     if (!canonical) {
@@ -107,10 +168,8 @@ function DynamicCanonical() {
       document.head.appendChild(canonical);
     }
 
-    canonical.href =
-      `https://www.expyq.in${path}`;
+    canonical.href = `https://www.expyq.in${path}`;
 
-    // Remove noindex from public pages.
     existingRobots?.remove();
   }, [location.pathname]);
 
@@ -118,7 +177,7 @@ function DynamicCanonical() {
 }
 
 // --------------------------------------------------
-// Website cache
+// Website Cache
 // --------------------------------------------------
 
 const CACHE_KEY = 'expyq-cache-v1';
@@ -148,7 +207,7 @@ const readCache = () => {
 };
 
 // --------------------------------------------------
-// Initial data
+// Initial Data
 // --------------------------------------------------
 
 function getInitialData() {
@@ -173,7 +232,7 @@ function getInitialData() {
 }
 
 // --------------------------------------------------
-// Prevent duplicate Bootstrap requests
+// Bootstrap Requests
 // --------------------------------------------------
 
 let bootstrapPromise = null;
@@ -284,11 +343,10 @@ function NotFoundPage() {
 }
 
 // --------------------------------------------------
-// Main application
+// Main Application
 // --------------------------------------------------
 
 export default function App() {
-  // Keep initial render deterministic.
   const [lang, setLang] = useState('en');
 
   const [data, setData] = useState(getInitialData);
@@ -299,13 +357,11 @@ export default function App() {
     dataRef.current = data;
   }, [data]);
 
-  // User preferences
   const [saved, setSaved] = useState([]);
 
   const [preferencesReady, setPreferencesReady] =
     useState(false);
 
-  // Pre-render readiness
   const [dataLoaded, setDataLoaded] = useState(false);
 
   const [loadingError, setLoadingError] =
@@ -314,7 +370,7 @@ export default function App() {
   const t = copy[lang] || copy.en;
 
   // ------------------------------------------------
-  // Load user preferences
+  // Load User Preferences
   // ------------------------------------------------
 
   useEffect(() => {
@@ -346,7 +402,7 @@ export default function App() {
   }, []);
 
   // ------------------------------------------------
-  // Bootstrap refresh
+  // Bootstrap Refresh
   // ------------------------------------------------
 
   const refresh = useCallback(async () => {
@@ -391,7 +447,6 @@ export default function App() {
 
       setLoadingError(true);
 
-      // Cached data may still allow the website to work.
       if (
         dataRef.current.categories.length ||
         dataRef.current.exams.length ||
@@ -405,7 +460,7 @@ export default function App() {
   }, []);
 
   // ------------------------------------------------
-  // Initial data loading
+  // Initial Data Loading
   // ------------------------------------------------
 
   useEffect(() => {
@@ -413,7 +468,7 @@ export default function App() {
   }, [refresh]);
 
   // ------------------------------------------------
-  // Pre-render readiness signal
+  // Pre-render Readiness
   // ------------------------------------------------
 
   useEffect(() => {
@@ -429,7 +484,7 @@ export default function App() {
   }, [dataLoaded]);
 
   // ------------------------------------------------
-  // Saved papers persistence
+  // Saved Papers Persistence
   // ------------------------------------------------
 
   useEffect(() => {
@@ -449,7 +504,7 @@ export default function App() {
   }, [saved, preferencesReady]);
 
   // ------------------------------------------------
-  // Language persistence
+  // Language Persistence
   // ------------------------------------------------
 
   useEffect(() => {
@@ -468,7 +523,7 @@ export default function App() {
   }, [lang, preferencesReady]);
 
   // ------------------------------------------------
-  // Toggle saved papers
+  // Toggle Saved Papers
   // ------------------------------------------------
 
   const toggleSave = useCallback((paper) => {
@@ -523,14 +578,28 @@ export default function App() {
                 element={<Home {...props} />}
               />
 
+              {/* Old Category URL */}
               <Route
                 path="/category/:id"
                 element={<CategoryPage {...props} />}
               />
 
+              {/* Old Exam URL */}
               <Route
                 path="/exam/:id"
                 element={<ExamPage {...props} />}
+              />
+
+              {/* New Category URL */}
+              <Route
+                path="/:categorySlug"
+                element={<CategoryPage {...props} />}
+              />
+
+              {/* New Exam and Paper URLs */}
+              <Route
+                path="/:categorySlug/:itemSlug"
+                element={<SeoItemRoute {...props} />}
               />
 
               <Route
