@@ -917,6 +917,57 @@ async def generate_unique_slug(
         counter += 1
 
 
+async def repair_duplicate_url_slugs(collection: str):
+    """
+    Repair duplicate non-empty SEO slugs before creating unique indexes.
+    Keep the first record's URL and suffix later duplicates.
+    """
+    cursor = db[collection].find(
+        {
+            'url_slug': {
+                '$exists': True,
+                '$nin': [None, '']
+            }
+        },
+        {
+            '_id': 0,
+            'id': 1,
+            'url_slug': 1
+        }
+    ).sort('id', 1)
+
+    seen = set()
+
+    async for item in cursor:
+        current_slug = item.get('url_slug')
+
+        if not current_slug:
+            continue
+
+        if current_slug not in seen:
+            seen.add(current_slug)
+            continue
+
+        replacement = await generate_unique_slug(
+            collection,
+            current_slug,
+            exclude_id=item.get('id')
+        )
+
+        await db[collection].update_one(
+            {
+                'id': item.get('id'),
+                'url_slug': current_slug
+            },
+            {
+                '$set': {
+                    'url_slug': replacement
+                }
+            }
+        )
+
+        seen.add(replacement)
+
 
 async def migrate_existing_url_slugs():
     """
@@ -2054,7 +2105,12 @@ async def startup():
     )
 
     await ensure_categories()
-    await migrate_existing_url_slugs()
+
+# Repair duplicate slugs before creating unique indexes.
+for collection in ('categories', 'exams', 'papers'):
+    await repair_duplicate_url_slugs(collection)
+
+await migrate_existing_url_slugs()
 
     # Slugs are unique within each resource collection.
     await db.categories.create_index('url_slug', unique=True, sparse=True)
