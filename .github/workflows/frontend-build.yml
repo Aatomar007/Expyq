@@ -1,0 +1,46 @@
+
+name: Frontend Build and Test
+
+on:
+  push:
+    branches:
+      - seo-paper-urls
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-build.yml"
+  pull_request:
+    branches:
+      - seo-paper-urls
+  workflow_dispatch:
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Run frontend tests
+        run: yarn test --watchAll=false --passWithNoTests
+        env:
+          CI: true
+
+      - name: Build frontend
+        run: yarn build
+        env:
+          CI: true
