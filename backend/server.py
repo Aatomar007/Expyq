@@ -929,7 +929,8 @@ async def migrate_existing_url_slugs():
         if item.get('url_slug'):
             continue
 
-        source = item.get('slug') or item.get('name') or item.get('id', '')
+        # Generate readable SEO slugs from category names.
+        source = item.get('name') or item.get('id', '')
         if slugify_text(source) == 'item':
             source = f"item-{str(item.get('id', ''))[:8]}"
 
