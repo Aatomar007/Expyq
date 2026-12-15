@@ -18,8 +18,21 @@ const EXCLUDED_PATHS = ["/admin", "/saved"];
 
 const WAIT_TIMEOUT = 45000;
 
+// --------------------------------------------------
+// URL HELPERS
+// --------------------------------------------------
+
 function normalizePath(pathname) {
   return pathname.replace(/\/+$/, "") || "/";
+}
+
+function isLegacyIdRoute(pathname) {
+  const normalized = normalizePath(pathname);
+
+  return (
+    /^\/category\/[^/]+$/.test(normalized) ||
+    /^\/exam\/[^/]+$/.test(normalized)
+  );
 }
 
 function isExcluded(pathname) {
@@ -31,6 +44,10 @@ function isExcluded(pathname) {
       pathName.startsWith(excluded + "/")
   );
 }
+
+// --------------------------------------------------
+// SITEMAP
+// --------------------------------------------------
 
 function getSitemapUrls() {
   const sitemapPath = path.join(BUILD_DIR, "sitemap.xml");
@@ -69,13 +86,14 @@ function getSitemapUrls() {
         continue;
       }
 
-      // Avoid processing the same path twice
+      // Avoid processing the same path twice.
       const key = normalizePath(parsed.pathname);
 
       uniqueUrls.set(key, {
         pathname: parsed.pathname,
         search: parsed.search
       });
+
     } catch {
       console.warn("Skipping invalid sitemap URL:", url);
     }
@@ -83,6 +101,10 @@ function getSitemapUrls() {
 
   return [...uniqueUrls.values()];
 }
+
+// --------------------------------------------------
+// LOCAL STATIC SERVER
+// --------------------------------------------------
 
 function startStaticServer() {
   const mimeTypes = {
@@ -160,15 +182,19 @@ function startStaticServer() {
   });
 }
 
+// --------------------------------------------------
+// REACT READINESS
+// --------------------------------------------------
+
 async function waitForReact(page, pathname) {
-  // Wait until the main application data is loaded
+  // Wait until the main application data is loaded.
   await page.waitForFunction(
     () =>
       document.documentElement.dataset.prerenderReady === "true",
     { timeout: WAIT_TIMEOUT }
   );
 
-  // Post and Section pages have their own readiness signal
+  // Post and Section pages have their own readiness signal.
   if (
     pathname.startsWith("/post/") ||
     pathname.startsWith("/section/")
@@ -180,13 +206,15 @@ async function waitForReact(page, pathname) {
     );
   }
 
-  // Allow metadata and final React updates to settle
+  // Allow metadata and final React updates to settle.
   await page.waitForFunction(
     () => {
       const title = document.title;
+
       const description = document.querySelector(
         'meta[name="description"]'
       );
+
       const canonical = document.querySelector(
         'link[rel="canonical"]'
       );
@@ -204,7 +232,11 @@ async function waitForReact(page, pathname) {
   );
 }
 
-function validateHtml(html, expectedCanonical) {
+// --------------------------------------------------
+// HTML AND CANONICAL VALIDATION
+// --------------------------------------------------
+
+function validateHtml(html, expectedCanonical, sourcePathname) {
   if (!html || html.length < 500) {
     throw new Error("Generated HTML is unexpectedly small.");
   }
@@ -225,14 +257,59 @@ function validateHtml(html, expectedCanonical) {
     throw new Error("Canonical URL is missing.");
   }
 
-  const actualCanonical = new URL(canonicalMatch[1]).href;
+  const expected = new URL(expectedCanonical);
+  const actual = new URL(canonicalMatch[1]);
 
-  if (actualCanonical !== expectedCanonical) {
+  expected.pathname = normalizePath(expected.pathname);
+  actual.pathname = normalizePath(actual.pathname);
+
+  expected.search = "";
+  expected.hash = "";
+
+  actual.search = "";
+  actual.hash = "";
+
+  // Exact canonical match.
+  if (actual.href === expected.href) {
+    return actual;
+  }
+
+  // Only old ID-based routes may have a different canonical.
+  if (!isLegacyIdRoute(sourcePathname)) {
     throw new Error(
-      `Canonical mismatch. Expected: ${expectedCanonical}, Found: ${actualCanonical}`
+      `Canonical mismatch. Expected: ${expected.href}, Found: ${actual.href}`
     );
   }
+
+  const normalizedSource = normalizePath(sourcePathname);
+
+  const isLegacyCategory = /^\/category\//.test(
+    normalizedSource
+  );
+
+  const expectedSegments = isLegacyCategory ? 1 : 2;
+
+  const actualSegments = actual.pathname
+    .split("/")
+    .filter(Boolean);
+
+  // Legacy URLs must point to a new SEO path on the same host.
+  if (
+    actual.origin !== new URL(BASE_URL).origin ||
+    actualSegments.length !== expectedSegments ||
+    isLegacyIdRoute(actual.pathname)
+  ) {
+    throw new Error(
+      `Invalid legacy canonical. Expected: ${expected.href}, Found: ${actual.href}`
+    );
+  }
+
+  return actual;
 }
+
+// --------------------------------------------------
+// PRERENDER
+// --------------------------------------------------
 
 async function prerender() {
   const indexFile = path.join(BUILD_DIR, "index.html");
@@ -302,19 +379,30 @@ async function prerender() {
 
         await waitForReact(page, pathname);
 
-        // Wait briefly for remaining network requests
+        // Wait briefly for remaining network requests.
         await page.waitForNetworkIdle({
           idleTime: 500,
           timeout: 10000
         }).catch(() => {
-          console.warn("Network idle timeout; continuing after readiness signals.");
+          console.warn(
+            "Network idle timeout; continuing after readiness signals."
+          );
         });
 
         const html = await page.content();
 
-        validateHtml(html, expectedCanonical);
+        const canonicalUrl = validateHtml(
+          html,
+          expectedCanonical,
+          pathname
+        );
 
-        const relativePath = pathname
+        // Legacy URLs are saved at their new canonical SEO paths.
+        const outputPath = isLegacyIdRoute(pathname)
+          ? canonicalUrl.pathname
+          : pathname;
+
+        const relativePath = outputPath
           .replace(/^\/+|\/+$/g, "");
 
         const outputDir = relativePath
@@ -331,7 +419,7 @@ async function prerender() {
 
         console.log(`Saved: ${outputFile}`);
         console.log(`Title: ${await page.title()}`);
-        console.log(`Canonical: ${expectedCanonical}`);
+        console.log(`Canonical: ${canonicalUrl.href}`);
 
       } catch (error) {
         console.error(
@@ -349,9 +437,14 @@ async function prerender() {
       }
     }
 
+    // --------------------------------------------------
+    // SUMMARY
+    // --------------------------------------------------
+
     console.log("\n------------------------------");
     console.log("PRERENDER SUMMARY");
     console.log("------------------------------");
+
     console.log(`Total URLs: ${urls.length}`);
     console.log(`Successful: ${urls.length - failures.length}`);
     console.log(`Failed: ${failures.length}`);
@@ -380,6 +473,10 @@ async function prerender() {
     );
   }
 }
+
+// --------------------------------------------------
+// START
+// --------------------------------------------------
 
 prerender().catch((error) => {
   console.error("\nPRERENDER BUILD FAILED:");
