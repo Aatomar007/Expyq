@@ -2106,11 +2106,11 @@ async def startup():
 
     await ensure_categories()
 
-# Repair duplicate slugs before creating unique indexes.
-for collection in ('categories', 'exams', 'papers'):
-    await repair_duplicate_url_slugs(collection)
+    # Repair duplicate slugs before creating unique indexes.
+    for collection in ('categories', 'exams', 'papers'):
+        await repair_duplicate_url_slugs(collection)
 
-await migrate_existing_url_slugs()
+    await migrate_existing_url_slugs()
 
     # Slugs are unique within each resource collection.
     await db.categories.create_index('url_slug', unique=True, sparse=True)
