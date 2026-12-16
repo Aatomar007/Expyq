@@ -1,0 +1,60 @@
+
+name: Frontend Build and Test
+
+on:
+  push:
+    branches:
+      - seo-paper-urls
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-build.yml"
+  pull_request:
+    branches:
+      - seo-paper-urls
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install dependencies and update lockfile
+        run: yarn install
+
+      - name: Commit updated lockfile
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/yarn.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "Update frontend yarn lockfile"
+            git push
+          fi
+
+      - name: Run frontend tests
+        run: yarn test --watchAll=false --passWithNoTests
+        env:
+          CI: true
+
+      - name: Build frontend
+        run: yarn build
+        env:
+          CI: true

@@ -9,6 +9,7 @@ import os
 import uuid
 import logging
 import re
+import unicodedata
 import bcrypt
 import jwt
 import requests
@@ -726,6 +727,7 @@ class Category(BaseModel):
     )
 
     slug: str
+    url_slug: str = ''
     name: str
     name_hi: str = ''
     eligibility: str = ''
@@ -748,6 +750,7 @@ class Exam(BaseModel):
     )
 
     category_id: str
+    url_slug: str = ''
     name: str
     name_hi: str = ''
     description: str = ''
@@ -777,6 +780,7 @@ class Paper(BaseModel):
     )
 
     exam_id: str
+    url_slug: str = ''
     title: str
     year: int
     subject: str = 'General'
@@ -859,6 +863,242 @@ class SiteSettings(BaseModel):
 # --------------------------------------------------
 # HELPERS
 # --------------------------------------------------
+
+
+def slugify_text(value: str) -> str:
+    """Convert a name into a clean URL slug."""
+    value = unicodedata.normalize(
+        'NFKD',
+        str(value or '')
+    )
+
+    value = value.encode(
+        'ascii',
+        'ignore'
+    ).decode('ascii')
+
+    value = value.lower().strip()
+
+    value = re.sub(
+        r'[^a-z0-9]+',
+        '-',
+        value
+    )
+
+    return value.strip('-') or 'item'
+
+
+async def generate_unique_slug(
+    collection,
+    value: str,
+    exclude_id: Optional[str] = None
+) -> str:
+    """Generate a unique slug without overwriting existing records."""
+
+    base = slugify_text(value)
+    candidate = base
+    counter = 2
+
+    while True:
+        query = {'url_slug': candidate}
+
+        if exclude_id:
+            query['id'] = {'$ne': exclude_id}
+
+        existing = await db[collection].find_one(
+            query,
+            {'_id': 1}
+        )
+
+        if not existing:
+            return candidate
+
+        candidate = f'{base}-{counter}'
+        counter += 1
+
+
+async def repair_duplicate_url_slugs(collection: str):
+    """
+    Repair duplicate non-empty SEO slugs before creating unique indexes.
+    Keep the first record's URL and suffix later duplicates.
+    """
+    cursor = db[collection].find(
+        {
+            'url_slug': {
+                '$exists': True,
+                '$nin': [None, '']
+            }
+        },
+        {
+            '_id': 0,
+            'id': 1,
+            'url_slug': 1
+        }
+    ).sort('id', 1)
+
+    seen = set()
+
+    async for item in cursor:
+        current_slug = item.get('url_slug')
+
+        if not current_slug:
+            continue
+
+        if current_slug not in seen:
+            seen.add(current_slug)
+            continue
+
+        replacement = await generate_unique_slug(
+            collection,
+            current_slug,
+            exclude_id=item.get('id')
+        )
+
+        await db[collection].update_one(
+            {
+                'id': item.get('id'),
+                'url_slug': current_slug
+            },
+            {
+                '$set': {
+                    'url_slug': replacement
+                }
+            }
+        )
+
+        seen.add(replacement)
+
+
+async def migrate_existing_url_slugs():
+    """
+    Idempotently populate URL slugs for legacy records.
+    Existing non-empty URL slugs are never changed.
+    """
+
+    # Categories: preserve the existing internal `slug` field.
+    async for item in db.categories.find({}):
+        if item.get('url_slug'):
+            continue
+
+        # Generate readable SEO slugs from category names.
+        source = item.get('name') or item.get('id', '')
+        if slugify_text(source) == 'item':
+            source = f"item-{str(item.get('id', ''))[:8]}"
+
+        url_slug = await generate_unique_slug(
+            'categories', source, exclude_id=item.get('id')
+        )
+        await db.categories.update_one(
+            {'id': item.get('id'), '$or': [
+                {'url_slug': {'$exists': False}},
+                {'url_slug': None},
+                {'url_slug': ''}
+            ]},
+            {'$set': {'url_slug': url_slug}}
+        )
+
+    # Exams.
+    async for item in db.exams.find({}):
+        if item.get('url_slug'):
+            continue
+
+        source = item.get('name') or item.get('id', '')
+        if slugify_text(source) == 'item':
+            source = f"item-{str(item.get('id', ''))[:8]}"
+
+        url_slug = await generate_unique_slug(
+            'exams', source, exclude_id=item.get('id')
+        )
+        await db.exams.update_one(
+            {'id': item.get('id'), '$or': [
+                {'url_slug': {'$exists': False}},
+                {'url_slug': None},
+                {'url_slug': ''}
+            ]},
+            {'$set': {'url_slug': url_slug}}
+        )
+
+    # Papers: exam name + paper title + year.
+    async for item in db.papers.find({}):
+        if item.get('url_slug'):
+            continue
+
+        exam = await db.exams.find_one(
+            {'id': item.get('exam_id')},
+            {'_id': 0, 'name': 1}
+        )
+        source = ' '.join(filter(None, [
+            (exam or {}).get('name', ''),
+            item.get('title', ''),
+            str(item.get('year', ''))
+        ]))
+        if slugify_text(source) == 'item':
+            source = f"paper-{str(item.get('id', ''))[:8]}"
+
+        url_slug = await generate_unique_slug(
+            'papers', source, exclude_id=item.get('id')
+        )
+        await db.papers.update_one(
+            {'id': item.get('id'), '$or': [
+                {'url_slug': {'$exists': False}},
+                {'url_slug': None},
+                {'url_slug': ''}
+            ]},
+            {'$set': {'url_slug': url_slug}}
+        )
+
+
+async def get_category_by_url_slug(category_slug: str):
+    category = await db.categories.find_one(
+        {'url_slug': category_slug},
+        {'_id': 0}
+    )
+    if not category:
+        raise HTTPException(404, 'Category not found')
+    return category
+
+
+async def get_exam_by_url_slug(category_slug: str, exam_slug: str):
+    category = await get_category_by_url_slug(category_slug)
+    exam = await db.exams.find_one(
+        {
+            'category_id': category['id'],
+            'url_slug': exam_slug
+        },
+        {'_id': 0}
+    )
+    if not exam:
+        raise HTTPException(404, 'Exam not found')
+    return category, exam
+
+
+async def get_paper_by_url_slug(category_slug: str, paper_slug: str):
+    category = await get_category_by_url_slug(category_slug)
+    exam_ids = [
+        item['id']
+        async for item in db.exams.find(
+            {'category_id': category['id']},
+            {'_id': 0, 'id': 1}
+        )
+    ]
+    paper = await db.papers.find_one(
+        {
+            'exam_id': {'$in': exam_ids},
+            'url_slug': paper_slug
+        },
+        {'_id': 0}
+    )
+    if not paper:
+        raise HTTPException(404, 'Paper not found')
+
+    exam = await db.exams.find_one(
+        {'id': paper['exam_id']},
+        {'_id': 0}
+    )
+    if not exam:
+        raise HTTPException(404, 'Exam not found')
+
+    return category, exam, paper
 
 def clean_links(links: List[PostLink]):
     output = []
@@ -966,113 +1206,89 @@ async def ensure_categories():
 
 @api.get('/sitemap.xml')
 async def sitemap(request: Request):
-    base = SITE_URL
+    base = SITE_URL.rstrip('/')
+    today = now_iso()[:10]
+    urls = [(f'{base}/', today)]
 
-    urls = [
-        (f'{base}/', now_iso()[:10])
-    ]
+    categories_by_id = {}
+    async for category in db.categories.find({}, {'_id': 0}):
+        categories_by_id[category['id']] = category
+        date = (category.get('created_at') or today)[:10]
+        category_slug = category.get('url_slug')
+        if category_slug:
+            urls.append((f"{base}/{category_slug}/", date))
 
-    categories_cursor = db.categories.find(
-        {},
-        {'_id': 0, 'id': 1, 'created_at': 1}
-    )
+    async for exam in db.exams.find({}, {'_id': 0}):
+        category = categories_by_id.get(exam.get('category_id'))
+        if not category:
+            continue
 
-    async for category in categories_cursor:
-        date = (
-            category.get('created_at') or now_iso()
-        )[:10]
+        category_slug = category.get('url_slug')
+        exam_slug = exam.get('url_slug')
+        date = (exam.get('created_at') or today)[:10]
 
-        urls.append((
-            f"{base}/category/{category['id']}",
-            date
-        ))
+        if category_slug and exam_slug:
+            urls.append((f"{base}/{category_slug}/{exam_slug}", date))
 
-    latest = {
-        paper['_id']: paper.get('last')
-        async for paper in db.papers.aggregate([
-            {
-                '$group': {
-                    '_id': '$exam_id',
-                    'last': {
-                        '$max': '$created_at'
-                    }
-                }
-            }
-        ])
-    }
+    async for paper in db.papers.find({}, {'_id': 0}):
+        exam = await db.exams.find_one(
+            {'id': paper.get('exam_id')},
+            {'_id': 0, 'category_id': 1, 'created_at': 1}
+        )
+        if not exam:
+            continue
+        category = categories_by_id.get(exam.get('category_id'))
+        if not category:
+            continue
 
-    exams_cursor = db.exams.find(
-        {},
-        {'_id': 0, 'id': 1, 'created_at': 1}
-    )
+        category_slug = category.get('url_slug')
+        paper_slug = paper.get('url_slug')
+        if category_slug and paper_slug:
+            date = (
+                paper.get('created_at')
+                or exam.get('created_at')
+                or today
+            )[:10]
+            urls.append((f"{base}/{category_slug}/{paper_slug}", date))
 
-    async for exam in exams_cursor:
-        date = (
-            latest.get(exam['id'])
-            or exam.get('created_at')
-            or now_iso()
-        )[:10]
+    async for post in db.posts.find(
+        {}, {'_id': 0, 'id': 1, 'updated_at': 1}
+    ):
+        date = (post.get('updated_at') or today)[:10]
+        urls.append((f"{base}/post/{post['id']}", date))
 
-        urls.append((
-            f"{base}/exam/{exam['id']}",
-            date
-        ))
+    async for section in db.sections.find(
+        {}, {'_id': 0, 'id': 1, 'created_at': 1}
+    ):
+        date = (section.get('created_at') or today)[:10]
+        urls.append((f"{base}/section/{section['id']}", date))
 
-    posts_cursor = db.posts.find(
-        {},
-        {'_id': 0, 'id': 1, 'updated_at': 1}
-    )
-
-    async for post in posts_cursor:
-        date = (
-            post.get('updated_at') or now_iso()
-        )[:10]
-
-        urls.append((
-            f"{base}/post/{post['id']}",
-            date
-        ))
-
-    sections_cursor = db.sections.find(
-        {},
-        {'_id': 0, 'id': 1, 'created_at': 1}
-    )
-
-    async for section in sections_cursor:
-        date = (
-            section.get('created_at') or now_iso()
-        )[:10]
-
-        urls.append((
-            f"{base}/section/{section['id']}",
-            date
-        ))
+    # Remove duplicate URLs while preserving order.
+    unique_urls = []
+    seen = set()
+    for url, date in urls:
+        if url not in seen:
+            seen.add(url)
+            unique_urls.append((url, date))
 
     body = '\n'.join(
-        (
-            '  <url>\n'
-            f'    <loc>{html.escape(url)}</loc>\n'
-            f'    <lastmod>{date}</lastmod>\n'
-            '  </url>'
-        )
-        for url, date in urls
+        '  <url>\n'
+        f'    <loc>{html.escape(url)}</loc>\n'
+        f'    <lastmod>{html.escape(date)}</lastmod>\n'
+        '  </url>'
+        for url, date in unique_urls
     )
-
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         f'{body}\n'
         '</urlset>'
     )
-
     return Response(
         content=xml,
         media_type='application/xml',
-        headers={
-            'Cache-Control': 'public, max-age=300'
-        }
+        headers={'Cache-Control': 'public, max-age=300'}
     )
-
 
 # --------------------------------------------------
 # HEALTH
@@ -1081,6 +1297,36 @@ async def sitemap(request: Request):
 @api.get('/health')
 async def health():
     return {'status': 'ok'}
+
+
+# --------------------------------------------------
+# SEO URL LOOKUP ROUTES
+# --------------------------------------------------
+
+@api.get('/seo/categories/{category_slug}')
+async def seo_category(category_slug: str):
+    return await get_category_by_url_slug(category_slug)
+
+
+@api.get('/seo/exams/{category_slug}/{exam_slug}')
+async def seo_exam(category_slug: str, exam_slug: str):
+    category, exam = await get_exam_by_url_slug(
+        category_slug, exam_slug
+    )
+    return {'category': category, 'exam': exam}
+
+
+@api.get('/seo/papers/{category_slug}/{paper_slug}')
+async def seo_paper(category_slug: str, paper_slug: str):
+    category, exam, paper = await get_paper_by_url_slug(
+        category_slug, paper_slug
+    )
+    return {
+        'category': category,
+        'exam': exam,
+        'paper': paper,
+        'pdf_url': f"/api/papers/{paper['id']}/file"
+    }
 
 
 # --------------------------------------------------
@@ -1110,9 +1356,13 @@ async def create_category(
     _=Depends(require_admin)
 ):
     obj = Category(
-        slug=uuid.uuid4().hex[:8],
-        **payload.model_dump()
-    )
+    slug=uuid.uuid4().hex[:8],
+    url_slug=await generate_unique_slug(
+        'categories',
+        payload.name
+    ),
+    **payload.model_dump()
+)
 
     await db.categories.insert_one(
         obj.model_dump()
@@ -1203,7 +1453,13 @@ async def create_exam(
     payload: ExamIn,
     _=Depends(require_admin)
 ):
-    obj = Exam(**payload.model_dump())
+    obj = Exam(
+    **payload.model_dump(),
+    url_slug=await generate_unique_slug(
+        'exams',
+        payload.name
+    )
+)
 
     await db.exams.insert_one(
         obj.model_dump()
@@ -1299,9 +1555,25 @@ async def create_paper(
         'id': exam_id
     }):
         raise HTTPException(404, 'Exam not found')
+        
+    exam_doc = await db.exams.find_one(
+    {'id': exam_id},
+    {'_id': 0, 'name': 1}
+)
 
+    paper_slug_base = ' '.join(filter(None, [
+    exam_doc.get('name', '') if exam_doc else '',
+    title,
+    str(year)
+]))
+
+    paper_url_slug = await generate_unique_slug(
+    'papers',
+    paper_slug_base
+)
     base = {
         'exam_id': exam_id,
+        'url_slug': paper_url_slug,
         'title': title,
         'year': year,
         'subject': subject or 'General',
@@ -1833,6 +2105,17 @@ async def startup():
     )
 
     await ensure_categories()
+
+    # Repair duplicate slugs before creating unique indexes.
+    for collection in ('categories', 'exams', 'papers'):
+        await repair_duplicate_url_slugs(collection)
+
+    await migrate_existing_url_slugs()
+
+    # Slugs are unique within each resource collection.
+    await db.categories.create_index('url_slug', unique=True, sparse=True)
+    await db.exams.create_index('url_slug', unique=True, sparse=True)
+    await db.papers.create_index('url_slug', unique=True, sparse=True)
 
     email = os.environ['ADMIN_EMAIL'].lower()
 
