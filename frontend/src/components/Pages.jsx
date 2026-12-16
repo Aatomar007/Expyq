@@ -177,9 +177,9 @@ export function Home({
   const counts = usePaperCounts(data.papers);
 
   useSeo(
-    'ExPYQ – Previous Year Question Papers & Solutions',
-    'Download free previous year question papers and solved PYQs for SSC, UPSC, CTET, UPTET, Teaching, Banking and State exams. Exam-wise PDF resources.'
-  );
+  'ExPYQ – Download Sarkari Exam Original PYQs',
+  'Download original Sarkari Exam PYQs PDF for SSC, UPSC, CTET, UPTET, Teaching, Banking, Railways and State Government Exams.'
+);
 
   useCanonical('/');
 
