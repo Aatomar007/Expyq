@@ -1,0 +1,1138 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  Search,
+  ArrowLeft,
+  ExternalLink,
+  Building2,
+  Download,
+  BookOpen,
+  GraduationCap,
+  FileText
+} from 'lucide-react';
+
+import { PaperTable, Empty } from './PaperTable';
+import { pick, fileUrl, canDownload } from '../lib/api';
+import { SocialBar } from './TopBanners';
+
+const SITE_URL = 'https://www.expyq.in';
+
+const slugOf = (x) =>
+  x?.url_slug || x?.slug || x?.id || '';
+
+const categoryPath = (category) =>
+  category ? `/${slugOf(category)}/` : '/';
+
+const examPath = (category, exam) =>
+  category && exam
+    ? `/${slugOf(category)}/${slugOf(exam)}`
+    : exam
+      ? `/exam/${exam.id}`
+      : '/';
+
+const matches = (paper, query) =>
+  [
+    paper?.title,
+    paper?.subject,
+    paper?.about,
+    paper?.year
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(query.trim().toLowerCase());
+
+export const PageTitle = ({ eyebrow, title, sub }) => (
+  <div className="page-title">
+    <p className="eyebrow">{eyebrow}</p>
+    <h2>{title}</h2>
+    {sub && <p>{sub}</p>}
+  </div>
+);
+
+// --------------------------------------------------
+// SEO META
+// --------------------------------------------------
+
+export function useSeo(title, description) {
+  useEffect(() => {
+    document.title = title || 'ExPYQ';
+
+    let meta = document.querySelector(
+      'meta[name="description"]'
+    );
+
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'description';
+      document.head.appendChild(meta);
+    }
+
+    meta.content = (description || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+  }, [title, description]);
+}
+
+// --------------------------------------------------
+// CANONICAL URL
+// --------------------------------------------------
+
+function useCanonical(path) {
+  useEffect(() => {
+    if (!path) return;
+
+    let node = document.querySelector(
+      'link[rel="canonical"]'
+    );
+
+    if (!node) {
+      node = document.createElement('link');
+      node.rel = 'canonical';
+      document.head.appendChild(node);
+    }
+
+    node.href = new URL(path, SITE_URL).href;
+  }, [path]);
+}
+
+// --------------------------------------------------
+// BREADCRUMB STRUCTURED DATA
+// --------------------------------------------------
+
+export function useBreadcrumbSchema(items = []) {
+  const json = JSON.stringify(items || []);
+
+  useEffect(() => {
+    const list = JSON.parse(json);
+
+    const old = document.getElementById(
+      'breadcrumb-schema'
+    );
+
+    if (!list.length) {
+      old?.remove();
+      return;
+    }
+
+    const schema = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: list.map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: item.name,
+        item: new URL(item.path, SITE_URL).href
+      }))
+    };
+
+    let script = old;
+
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'breadcrumb-schema';
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+
+    script.textContent = JSON.stringify(schema);
+
+    return () => script.remove();
+  }, [json]);
+}
+
+// --------------------------------------------------
+// PAPER COUNTS
+// --------------------------------------------------
+
+function usePaperCounts(papers = []) {
+  return useMemo(() => {
+    const counts = {};
+
+    papers.forEach((paper) => {
+      if (paper?.exam_id) {
+        counts[paper.exam_id] =
+          (counts[paper.exam_id] || 0) + 1;
+      }
+    });
+
+    return counts;
+  }, [papers]);
+}
+
+// --------------------------------------------------
+// HOMEPAGE
+// --------------------------------------------------
+
+export function Home({
+  data,
+  lang,
+  t,
+  saved,
+  toggleSave
+}) {
+  const [query, setQuery] = useState('');
+
+  const counts = usePaperCounts(data.papers);
+
+  useSeo(
+    'ExPYQ – Previous Year Question Papers & Solutions',
+    'Download free previous year question papers and solved PYQs for SSC, UPSC, CTET, UPTET, Teaching, Banking and State exams. Exam-wise PDF resources.'
+  );
+
+  useCanonical('/');
+
+  const results = useMemo(
+    () =>
+      query.trim()
+        ? data.papers.filter((paper) =>
+            matches(paper, query)
+          )
+        : [],
+    [query, data.papers]
+  );
+
+  const examName = (paper) =>
+    pick(
+      lang,
+      data.exams.find(
+        (exam) => exam.id === paper.exam_id
+      ),
+      'name'
+    );
+
+  const categories = useMemo(
+    () =>
+      [...data.categories].sort((a, b) =>
+        (
+          b.updated_at ||
+          b.created_at ||
+          ''
+        ).localeCompare(
+          a.updated_at ||
+          a.created_at ||
+          ''
+        )
+      ),
+    [data.categories]
+  );
+
+  const pinned = categories.filter(
+    (category) => category.pinned
+  );
+
+  const rest = categories.filter(
+    (category) => !category.pinned
+  );
+
+  return (
+    <>
+      {/* SOCIAL LINKS */}
+      <section className="content top-cols">
+        <SocialBar
+          settings={data.settings}
+          t={t}
+        />
+      </section>
+
+      {/* HOMEPAGE HERO */}
+      <section className="hero home-hero">
+        <div className="home-hero-inner">
+
+          <p className="eyebrow">
+            PREVIOUS YEAR PAPERS (PYQ)
+          </p>
+
+          <h1>
+            Official Previous Year Question Papers
+            <span> (PYQ) </span>
+            of Indian Government Exams
+          </h1>
+
+          <p className="hero-sub">
+            Explore exam-wise previous year papers, PYQs and free PDF resources for teaching,
+            SSC, banking and other competitive examinations — all in one place.
+          </p>
+
+          <div className="hero-search">
+            <Search size={21} />
+
+            <input
+              value={query}
+              onChange={(event) =>
+                setQuery(event.target.value)
+              }
+              placeholder="Search exams, subjects or paper titles"
+              data-testid="global-search-input"
+              aria-label={t.search}
+            />
+          </div>
+
+        </div>
+      </section>
+
+      <section className="content home-content">
+
+        {/* SEARCH RESULTS */}
+        {query.trim() && (
+          <div
+            className="search-results"
+            data-testid="search-results"
+          >
+            <PageTitle
+              eyebrow={t.results}
+              title={`${results.length} ${t.papers}`}
+            />
+
+            <PaperTable
+              list={results}
+              t={t}
+              saved={saved}
+              toggleSave={toggleSave}
+              examName={examName}
+              data={data}
+            />
+          </div>
+        )}
+
+        {/* SINGLE CATEGORY HEADING */}
+        <section className="category-intro">
+          <h2>
+            Browse Previous Year Papers by Exam Category
+          </h2>
+        </section>
+
+        {/* CATEGORY NAVIGATION */}
+        <div
+          className="pyq-section"
+          data-testid="pyq-section"
+        >
+
+          {pinned.length > 0 && (
+            <div
+              className="cat-boxes"
+              data-testid="pinned-categories"
+            >
+              {pinned.map((category) => (
+                <CategoryBox
+                  key={category.id}
+                  c={category}
+                  lang={lang}
+                  t={t}
+                  data={data}
+                  paperCounts={counts}
+                  pinned
+                />
+              ))}
+            </div>
+          )}
+
+          <div className="cat-boxes">
+            {rest.map((category) => (
+              <CategoryBox
+                key={category.id}
+                c={category}
+                lang={lang}
+                t={t}
+                data={data}
+                paperCounts={counts}
+              />
+            ))}
+          </div>
+
+        </div>
+      </section>
+    </>
+  );
+}
+
+// --------------------------------------------------
+// HOMEPAGE CATEGORY BOX
+// --------------------------------------------------
+
+function CategoryBox({
+  c,
+  lang,
+  t,
+  data,
+  paperCounts,
+  pinned
+}) {
+  const exams = useMemo(() => {
+    const list = data.exams.filter(
+      (exam) => exam.category_id === c.id
+    );
+
+    if (pinned) {
+      list.sort((a, b) =>
+        (b.created_at || '').localeCompare(
+          a.created_at || ''
+        )
+      );
+    }
+
+    return list;
+  }, [data.exams, c.id, pinned]);
+
+  const categoryName = pick(lang, c, 'name');
+
+  return (
+    <div
+      className={`cat-box ${pinned ? 'is-pinned' : ''}`}
+      data-testid={`category-box-${c.id}`}
+    >
+
+      {/* CATEGORY HEADER */}
+      <Link
+        to={categoryPath(c)}
+        className="cat-box-head"
+        data-testid={`category-card-${c.id}`}
+        title={`${categoryName} Previous Year Question Papers`}
+      >
+        <GraduationCap
+          size={34}
+          strokeWidth={2.2}
+          style={{ display: 'block' }}
+        />
+
+        <span>{categoryName}</span>
+      </Link>
+
+      {/* EXAM LINKS */}
+      {!exams.length ? (
+        <p className="cat-box-empty">
+          {t.noExams}
+        </p>
+      ) : (
+        <ul>
+          {exams.slice(0, 5).map((exam) => {
+            const examName = pick(
+              lang,
+              exam,
+              'name'
+            );
+
+            return (
+              <li key={exam.id}>
+
+                <FileText
+                  className="exam-file-icon"
+                  size={19}
+                  strokeWidth={1.9}
+                  style={{
+                    display: 'inline-block',
+                    verticalAlign: 'middle',
+                    marginRight: 7
+                  }}
+                />
+
+                <Link
+                  to={examPath(c, exam)}
+                  data-testid={`home-exam-link-${exam.id}`}
+                  title={`${examName} Previous Year Question Papers`}
+                >
+                  {examName}
+                  {!pinned && ` ${t.pyq}`}
+                </Link>
+
+                <span>
+                  {paperCounts[exam.id] || 0}
+                </span>
+
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {exams.length > 5 && (
+        <Link
+          to={categoryPath(c)}
+          className="cat-box-more"
+          data-testid={`category-see-more-${c.id}`}
+        >
+          {lang === 'hi' ? 'और देखें' : 'See more'}
+          <span aria-hidden="true">→</span>
+        </Link>
+      )}
+
+      {c.eligibility && (
+        <small className="cat-box-foot">
+          {c.eligibility}
+        </small>
+      )}
+
+    </div>
+  );
+}
+
+// --------------------------------------------------
+// CATEGORY PAGE
+// --------------------------------------------------
+
+export function CategoryPage({
+  data,
+  lang,
+  t
+}) {
+  const params = useParams();
+
+  const key =
+    params.categorySlug || params.id;
+
+  const cat = data.categories.find(
+    (category) =>
+      category.id === key ||
+      slugOf(category) === key
+  );
+
+  const exams = useMemo(
+    () =>
+      data.exams.filter(
+        (exam) => exam.category_id === cat?.id
+      ),
+    [data.exams, cat?.id]
+  );
+
+  const counts = usePaperCounts(data.papers);
+
+  const name =
+    pick(lang, cat, 'name') || 'Category';
+
+  const path = cat
+    ? categoryPath(cat)
+    : '/';
+
+  const examNames = exams
+    .map((exam) => pick(lang, exam, 'name'))
+    .filter(Boolean)
+    .join(', ');
+
+  const categoryIntro =
+    pick(lang, cat, 'description') ||
+    pick(lang, cat, 'about') ||
+    (
+      lang === 'hi'
+        ? `${name} के पिछले वर्षों के प्रश्नपत्र और उपलब्ध परीक्षा-वार PYQ यहाँ देखें।`
+        : `Explore ${name} previous year question papers, exam-wise PYQs and available preparation resources on ExPYQ.`
+    );
+
+  const desc = (
+    `Download ${name} previous year question papers and exam-wise preparation papers${
+      examNames ? ` including ${examNames}` : ''
+    }.`
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+
+  useSeo(
+    `${name} Previous Year Papers PDF – ExPYQ`,
+    desc
+  );
+
+  useCanonical(path);
+
+  useBreadcrumbSchema(
+    cat
+      ? [
+          { name: 'Home', path: '/' },
+          { name, path }
+        ]
+      : []
+  );
+
+  if (!cat) {
+    return (
+      <section className="content">
+        <Empty title="Category not found" />
+      </section>
+    );
+  }
+
+  return (
+    <section className="content">
+
+      <Link
+        className="back"
+        to="/"
+        data-testid="back-to-home"
+      >
+        <ArrowLeft size={16} />
+        {t.back}
+      </Link>
+
+      <PageTitle
+        eyebrow={t.categories}
+        title={name}
+        sub={cat.eligibility}
+      />
+
+      <p className="about-block">
+        {categoryIntro}
+      </p>
+
+      <h2>
+        {name} Previous Year Question Papers
+      </h2>
+
+      {!exams.length ? (
+        <Empty title={t.noExams} />
+      ) : (
+        <div className="exam-list">
+          {exams.map((exam) => {
+            const about =
+              pick(lang, exam, 'about') ||
+              pick(lang, exam, 'description') ||
+              exam.description ||
+              '';
+
+            return (
+              <Link
+                to={examPath(cat, exam)}
+                className="exam-card"
+                key={exam.id}
+                data-testid={`exam-card-${exam.id}`}
+              >
+                <div>
+                  <strong>
+                    {pick(lang, exam, 'name')}
+                  </strong>
+
+                  <p>{about.slice(0, 140)}</p>
+                </div>
+
+                <span className="exam-count">
+                  {counts[exam.id] || 0} {t.papers}
+                </span>
+
+                <span className="exam-go">
+                  {t.openExam} →
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// --------------------------------------------------
+// EXAM PAGE
+// --------------------------------------------------
+
+export function ExamPage({
+  data,
+  lang,
+  t,
+  saved,
+  toggleSave
+}) {
+  const params = useParams();
+
+  const [query, setQuery] = useState('');
+  const [year, setYear] = useState('');
+
+  const routeCategory = data.categories.find(
+    (category) =>
+      slugOf(category) === params.categorySlug
+  );
+
+  const exam = data.exams.find(
+    (item) =>
+      item.id === params.id ||
+      (
+        routeCategory &&
+        item.category_id === routeCategory.id &&
+        slugOf(item) === params.itemSlug
+      )
+  );
+
+  const cat = data.categories.find(
+    (category) =>
+      category.id === exam?.category_id
+  );
+
+  const all = useMemo(
+    () =>
+      data.papers.filter(
+        (paper) => paper.exam_id === exam?.id
+      ),
+    [data.papers, exam?.id]
+  );
+
+  const years = useMemo(
+    () =>
+      [
+        ...new Set(
+          all.map((paper) => paper.year)
+        )
+      ]
+        .filter(Boolean)
+        .sort(
+          (a, b) => Number(b) - Number(a)
+        ),
+    [all]
+  );
+
+  const list = useMemo(
+    () =>
+      all.filter(
+        (paper) =>
+          (
+            !year ||
+            String(paper.year) === String(year)
+          ) &&
+          matches(paper, query)
+      ),
+    [all, year, query]
+  );
+
+  const name =
+    pick(lang, exam, 'name') || 'Exam';
+
+  const catName =
+    pick(lang, cat, 'name') || 'Category';
+
+  const about =
+    pick(lang, exam, 'about') || '';
+
+  const examDescription =
+    pick(lang, exam, 'description') ||
+    exam?.description ||
+    '';
+
+  const desc = (
+    about ||
+    examDescription ||
+    `Download ${name} previous year question papers PDF and explore available exam papers on ExPYQ.`
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+
+  const path =
+    cat && exam
+      ? examPath(cat, exam)
+      : '/';
+
+  useSeo(
+    `${name} Previous Year Question Papers PDF Download – ExPYQ`,
+    desc
+  );
+
+  useCanonical(path);
+
+  useBreadcrumbSchema(
+    exam
+      ? [
+          { name: 'Home', path: '/' },
+          {
+            name: catName,
+            path: categoryPath(cat)
+          },
+          { name, path }
+        ]
+      : []
+  );
+
+  if (!exam) {
+    return (
+      <section className="content">
+        <Empty title="Exam not found" />
+      </section>
+    );
+  }
+
+  return (
+    <section className="content">
+
+      <Link
+        className="back"
+        to={categoryPath(cat)}
+        data-testid="back-to-category"
+      >
+        <ArrowLeft size={16} />
+        {cat ? pick(lang, cat, 'name') : t.back}
+      </Link>
+
+      <header
+        className="exam-hero"
+        data-testid="exam-details"
+      >
+        <p className="eyebrow">
+          {t.aboutExam}
+        </p>
+
+        <h1>{name}</h1>
+
+        <div className="exam-meta">
+
+          {exam.conducting_body && (
+            <span data-testid="exam-conducting-body">
+              <Building2 size={15} />
+              {t.conductedBy}: {exam.conducting_body}
+            </span>
+          )}
+
+          {exam.official_website && (
+            <a
+              href={exam.official_website}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="exam-official-website"
+            >
+              {t.officialSite}
+              <ExternalLink size={13} />
+            </a>
+          )}
+
+          <span>
+            {all.length} {t.papers}
+          </span>
+        </div>
+
+        {about ? (
+          <div
+            className="about-block"
+            data-testid="exam-about"
+          >
+            {about}
+          </div>
+        ) : (
+          examDescription && (
+            <div className="about-block">
+              {examDescription}
+            </div>
+          )
+        )}
+      </header>
+
+      <div className="pyq-head">
+
+        <h2>
+          {name} — {t.pyq}
+        </h2>
+
+        <div className="pyq-filters">
+
+          <div className="searchline">
+            <Search size={17} />
+
+            <input
+              value={query}
+              onChange={(event) =>
+                setQuery(event.target.value)
+              }
+              placeholder={
+                lang === 'hi'
+                  ? 'प्रश्नपत्र खोजें'
+                  : 'Search papers'
+              }
+              data-testid="paper-search-input"
+              aria-label={
+                lang === 'hi'
+                  ? 'प्रश्नपत्र खोजें'
+                  : 'Search papers'
+              }
+            />
+          </div>
+
+          <select
+            value={year}
+            onChange={(event) =>
+              setYear(event.target.value)
+            }
+            data-testid="year-filter"
+            aria-label={t.allYears}
+          >
+            <option value="">
+              {t.allYears}
+            </option>
+
+            {years.map((item) => (
+              <option
+                key={item}
+                value={item}
+              >
+                {item}
+              </option>
+            ))}
+          </select>
+
+        </div>
+      </div>
+
+      <PaperTable
+        list={list}
+        t={t}
+        saved={saved}
+        toggleSave={toggleSave}
+        data={data}
+      />
+    </section>
+  );
+}
+
+// --------------------------------------------------
+// PAPER DETAIL PAGE
+// --------------------------------------------------
+
+export function PaperDetailPage({
+  data,
+  lang,
+  t,
+  saved = [],
+  toggleSave
+}) {
+  const {
+    categorySlug,
+    itemSlug
+  } = useParams();
+
+  const category = data.categories.find(
+    (item) => slugOf(item) === categorySlug
+  );
+
+  const paper = data.papers.find(
+    (item) =>
+      slugOf(item) === itemSlug &&
+      data.exams.some(
+        (exam) =>
+          exam.id === item.exam_id &&
+          exam.category_id === category?.id
+      )
+  );
+
+  const exam = data.exams.find(
+    (item) => item.id === paper?.exam_id
+  );
+
+  const title =
+    paper?.title || 'Question Paper';
+
+  const categoryName =
+    pick(lang, category, 'name') || 'Category';
+
+  const examName =
+    pick(lang, exam, 'name') || 'Exam';
+
+  const desc = (
+    paper?.about ||
+    `${title} ${paper?.year || ''} question paper PDF. View and download previous year question paper on ExPYQ.`
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+
+  const path =
+    paper && category
+      ? `/${slugOf(category)}/${slugOf(paper)}`
+      : '/';
+
+  const hasFile = canDownload(paper);
+
+  const isSaved = Boolean(
+    paper &&
+    saved.some(
+      (item) => item.id === paper.id
+    )
+  );
+
+  useSeo(
+    `${title} PDF${paper?.year ? ` – ${paper.year}` : ''} | ExPYQ`,
+    desc
+  );
+
+  useCanonical(path);
+
+  useBreadcrumbSchema(
+    paper
+      ? [
+          { name: 'Home', path: '/' },
+          {
+            name: categoryName,
+            path: categoryPath(category)
+          },
+          {
+            name: examName,
+            path: examPath(category, exam)
+          },
+          { name: title, path }
+        ]
+      : []
+  );
+
+  if (!paper || !category || !exam) {
+    return (
+      <section className="content">
+        <Empty title="Question paper not found" />
+      </section>
+    );
+  }
+
+  return (
+    <section className="content paper-detail-page">
+
+      <Link
+        className="back"
+        to={examPath(category, exam)}
+      >
+        <ArrowLeft size={16} />
+        {examName}
+      </Link>
+
+      <header
+        className="exam-hero"
+        data-testid="paper-details"
+      >
+        <p className="eyebrow">
+          {categoryName} / {examName}
+        </p>
+
+        <h1>{title}</h1>
+
+        <div className="exam-meta">
+          {paper.year && (
+            <span>Year: {paper.year}</span>
+          )}
+
+          {paper.subject && (
+            <span>
+              Subject: {paper.subject}
+            </span>
+          )}
+
+          {paper.language && (
+            <span>
+              Language: {paper.language}
+            </span>
+          )}
+        </div>
+
+        {paper.about && (
+          <div className="about-block">
+            {paper.about}
+          </div>
+        )}
+
+        <div className="paper-detail-actions">
+
+          {hasFile ? (
+            <>
+              <a
+                className="button primary"
+                href={fileUrl(paper, false)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <BookOpen size={17} />
+                View PDF
+              </a>
+
+              <a
+                className="button"
+                href={fileUrl(paper, true)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={17} />
+                Download PDF
+              </a>
+            </>
+          ) : (
+            <p>
+              PDF is not available for this question paper yet.
+            </p>
+          )}
+
+          {toggleSave && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => toggleSave(paper)}
+              aria-pressed={isSaved}
+            >
+              {isSaved ? 'Saved' : 'Save paper'}
+            </button>
+          )}
+
+        </div>
+      </header>
+
+      <div className="paper-detail-related">
+        <h2>
+          More papers from {examName}
+        </h2>
+
+        <PaperTable
+          list={data.papers
+            .filter(
+              (item) =>
+                item.exam_id === exam.id &&
+                item.id !== paper.id
+            )
+            .slice(0, 10)}
+          t={t}
+          saved={saved}
+          toggleSave={toggleSave}
+          data={data}
+        />
+      </div>
+    </section>
+  );
+}
+
+// --------------------------------------------------
+// SAVED PAPERS PAGE
+// --------------------------------------------------
+
+export function SavedPage({
+  data,
+  lang,
+  t,
+  saved,
+  toggleSave
+}) {
+  const examName = (paper) =>
+    pick(
+      lang,
+      data.exams.find(
+        (exam) => exam.id === paper.exam_id
+      ),
+      'name'
+    );
+
+  return (
+    <section className="content">
+
+      <PageTitle
+        eyebrow={t.saved}
+        title={t.saved}
+        sub={
+          saved.length
+            ? `${saved.length} ${t.papers}`
+            : t.noSaved
+        }
+      />
+
+      {!saved.length ? (
+        <Empty title={t.noSaved} />
+      ) : (
+        <PaperTable
+          list={saved}
+          t={t}
+          saved={saved}
+          toggleSave={toggleSave}
+          examName={examName}
+          data={data}
+        />
+      )}
+
+    </section>
+  );
+}
+
+
