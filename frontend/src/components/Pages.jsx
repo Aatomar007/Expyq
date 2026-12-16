@@ -61,7 +61,10 @@ function usePaperCounts(papers = []) {
 export function Home({ data, lang, t, saved, toggleSave }) {
   const [query, setQuery] = useState('');
   const counts = usePaperCounts(data.papers);
-  useSeo('ExPYQ – Previous Year Question Papers PDF', 'Download previous year question papers PDF for SSC, UPSC, Teaching, Banking, Railways and State exams. Explore exam-wise papers for preparation.');
+  useSeo(
+  'ExPYQ – Previous Year Question Papers & Solutions',
+  'Download free previous year question papers and solved PYQs for SSC, UPSC, CTET, UPTET, Teaching, Banking and State exams. Exam-wise PDF resources.'
+);
   useCanonical('/');
   const results = useMemo(() => query.trim() ? data.papers.filter((p) => matches(p, query)) : [], [query, data.papers]);
   const examName = (p) => pick(lang, data.exams.find((e) => e.id === p.exam_id), 'name');
