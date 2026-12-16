@@ -247,3 +247,23 @@ a.category{text-decoration:none;color:inherit}
     font-size: 15px;
   }
 }
+
+
+.category-intro {
+  margin: 10px 0 24px;
+  padding: 18px 0;
+}
+
+.category-intro h2 {
+  font-size: 21px;
+  line-height: 1.4;
+  margin: 0 0 10px;
+}
+
+.category-intro p {
+  font-size: 15px;
+  line-height: 1.8;
+  opacity: 0.85;
+  margin: 0 0 18px;
+}
+
