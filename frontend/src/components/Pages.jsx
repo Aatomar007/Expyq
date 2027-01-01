@@ -117,6 +117,14 @@ function useCanonical(path) {
     }
 
     node.href = new URL(path, SITE_URL).href;
+
+    let ogUrl = document.querySelector('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.setAttribute('content', node.href);
   }, [path]);
 }
 
