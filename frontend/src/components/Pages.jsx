@@ -995,13 +995,13 @@ export function PaperDetailPage({
     )
   );
 
-  const paperSeoTitle = [
+  const paperSeoTitle = seoTitle([
     title,
     paper?.year ? `(${paper.year})` : '',
     examName,
-    'Question Paper PDF',
+    'PYQ PDF',
     '| ExPYQ'
-  ].filter(Boolean).join(' ');
+  ]);
 
   const paperSeoDescription = [
     `Download ${title}`,
