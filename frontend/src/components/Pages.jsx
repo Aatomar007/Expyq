@@ -23,7 +23,7 @@ const slugOf = (x) =>
 const categoryPath = (category) =>
   category ? `/${slugOf(category)}/` : '/';
 
-const seoTitle = (parts, maxLength = 60) => {
+export const seoTitle = (parts, maxLength = 60) => {
   const clean = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
   const shortened = clean.slice(0, maxLength)
@@ -33,7 +33,7 @@ const seoTitle = (parts, maxLength = 60) => {
   return shortened || clean.slice(0, maxLength).trim();
 };
 
-const truncateMetaDescription = (value, maxLength = 160) => {
+export const truncateMetaDescription = (value, maxLength = 160) => {
   const clean = (value || '').replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
   const candidate = clean.slice(0, maxLength + 1);
