@@ -51,7 +51,7 @@ const matches = (paper, query) =>
 export const PageTitle = ({ eyebrow, title, sub }) => (
   <div className="page-title">
     <p className="eyebrow">{eyebrow}</p>
-    <h1>{title}</h1>
+    <h2>{title}</h2>
     {sub && <p>{sub}</p>}
   </div>
 );
