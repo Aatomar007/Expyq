@@ -97,6 +97,21 @@ function SeoItemRoute(props) {
     return <ExamPage {...props} />;
   }
 
+  useEffect(() => {
+    let robots = document.querySelector('meta[name="robots"]');
+    const dataReady = data.categories.length || data.exams.length || data.papers.length;
+    if (!exam && !paper && dataReady) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, follow');
+      return () => robots?.remove();
+    }
+    robots?.remove();
+  }, [exam, paper, data.categories.length, data.exams.length, data.papers.length]);
+
   if (paper) {
     return <PaperDetailPage {...props} />;
   }
