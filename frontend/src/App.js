@@ -137,11 +137,13 @@ function DynamicCanonical() {
 
     const noIndexPaths = ['/saved', '/admin'];
     const isPrivateUtilityPath = noIndexPaths.includes(path);
-    const isMissingOrInvalidRoute =
+    const isMissingRoute =
       path !== '/' &&
       (
-        (segments.length === 1 && path === '/post') ||
-        (segments.length === 1 && path === '/section')
+        segments.length === 0 ||
+        (segments.length === 1 && !['saved', 'admin'].includes(segments[0]) &&
+          !['category', 'exam', 'post', 'section'].includes(segments[0])) ||
+        (segments.length === 2 && !['category', 'exam', 'post', 'section'].includes(segments[0]))
       );
 
     const existingCanonical = document.querySelector(
@@ -152,7 +154,7 @@ function DynamicCanonical() {
       'meta[name="robots"]'
     );
 
-    if (isPrivateUtilityPath || isMissingOrInvalidRoute) {
+    if (isPrivateUtilityPath || isMissingRoute) {
       existingCanonical?.remove();
 
       let robots = existingRobots;
