@@ -68,10 +68,27 @@ export function useSeo(title, description) {
       document.head.appendChild(meta);
     }
 
-    meta.content = (description || '')
+    const cleanDescription = (description || '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 160);
+
+    meta.content = cleanDescription;
+
+    const setMeta = (selector, attribute, value, content) => {
+      let node = document.querySelector(selector);
+      if (!node) {
+        node = document.createElement('meta');
+        node.setAttribute(attribute, value);
+        document.head.appendChild(node);
+      }
+      node.setAttribute('content', content);
+    };
+
+    setMeta('meta[property="og:title"]', 'property', 'og:title', title || 'ExPYQ');
+    setMeta('meta[property="og:description"]', 'property', 'og:description', cleanDescription);
+    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title || 'ExPYQ');
+    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', cleanDescription);
   }, [title, description]);
 }
 
@@ -563,11 +580,11 @@ export function CategoryPage({
         {t.back}
       </Link>
 
-      <PageTitle
-        eyebrow={t.categories}
-        title={name}
-        sub={cat.eligibility}
-      />
+      <header className="page-title">
+        <p className="eyebrow">{t.categories}</p>
+        <h1>{name} Previous Year Question Papers</h1>
+        {cat.eligibility && <p>{cat.eligibility}</p>}
+      </header>
 
       <p className="about-block">
         {categoryIntro}
