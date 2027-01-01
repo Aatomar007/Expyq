@@ -582,7 +582,7 @@ export function CategoryPage({
     .slice(0, 160);
 
   useSeo(
-    `${name} PYQ Papers | ExPYQ`,
+    seoTitle([name, 'PYQ Papers', '| ExPYQ']),
     desc
   );
 
@@ -773,7 +773,7 @@ export function ExamPage({
       : '/';
 
   useSeo(
-    `${name} PYQ Papers PDF | ExPYQ`,
+    seoTitle([name, 'PYQ Papers PDF', '| ExPYQ']),
     desc
   );
 
