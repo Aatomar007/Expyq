@@ -235,18 +235,27 @@ export function Home({
 
   const categories = useMemo(
     () =>
-      [...data.categories].sort((a, b) =>
-        (
-          b.updated_at ||
-          b.created_at ||
-          ''
-        ).localeCompare(
-          a.updated_at ||
-          a.created_at ||
-          ''
+      [...data.categories]
+        .filter((category) =>
+          data.exams.some((exam) =>
+            exam.category_id === category.id &&
+            data.papers.some((paper) =>
+              paper.exam_id === exam.id && canDownload(paper)
+            )
+          )
         )
-      ),
-    [data.categories]
+        .sort((a, b) =>
+          (
+            b.updated_at ||
+            b.created_at ||
+            ''
+          ).localeCompare(
+            a.updated_at ||
+            a.created_at ||
+            ''
+          )
+        ),
+    [data.categories, data.exams, data.papers]
   );
 
   const pinned = categories.filter(
@@ -392,7 +401,11 @@ function CategoryBox({
 }) {
   const exams = useMemo(() => {
     const list = data.exams.filter(
-      (exam) => exam.category_id === c.id
+      (exam) =>
+        exam.category_id === c.id &&
+        data.papers.some(
+          (paper) => paper.exam_id === exam.id && canDownload(paper)
+        )
     );
 
     if (pinned) {
@@ -404,7 +417,7 @@ function CategoryBox({
     }
 
     return list;
-  }, [data.exams, c.id, pinned]);
+  }, [data.exams, data.papers, c.id, pinned]);
 
   const categoryName = pick(lang, c, 'name');
 
@@ -521,9 +534,13 @@ export function CategoryPage({
   const exams = useMemo(
     () =>
       data.exams.filter(
-        (exam) => exam.category_id === cat?.id
+        (exam) =>
+          exam.category_id === cat?.id &&
+          data.papers.some(
+            (paper) => paper.exam_id === exam.id && canDownload(paper)
+          )
       ),
-    [data.exams, cat?.id]
+    [data.exams, data.papers, cat?.id]
   );
 
   const counts = usePaperCounts(data.papers);
