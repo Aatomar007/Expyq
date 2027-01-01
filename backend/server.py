@@ -129,17 +129,17 @@ async def sitemap(request: Request):
         if url not in unique_urls or date > unique_urls[url]:
             unique_urls[url] = date
 
-    body = '\\n'.join(
-        '  <url>\\n'
-        f'    <loc>{html.escape(url)}</loc>\\n'
-        f'    <lastmod>{html.escape(date)}</lastmod>\\n'
+    body = '\n'.join(
+        '  <url>\n'
+        f'    <loc>{html.escape(url)}</loc>\n'
+        f'    <lastmod>{html.escape(date)}</lastmod>\n'
         '  </url>'
         for url, date in unique_urls.items()
     )
     xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>\\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n'
-        f'{body}\\n'
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f'{body}\n'
         '</urlset>'
     )
     return Response(
