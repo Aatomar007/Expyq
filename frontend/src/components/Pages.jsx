@@ -1004,7 +1004,7 @@ export function PaperDetailPage({
     categoryName ? `under ${categoryName}` : '',
     'as a PDF on ExPYQ.',
     paper?.about || ''
-  ].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 160);
+  ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 160);
 
   useSeo(
     paperSeoTitle,
