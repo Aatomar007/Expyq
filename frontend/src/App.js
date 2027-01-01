@@ -133,8 +133,16 @@ function DynamicCanonical() {
 
   useEffect(() => {
     const path = location.pathname || '/';
+    const segments = path.split('/').filter(Boolean);
 
     const noIndexPaths = ['/saved', '/admin'];
+    const isPrivateUtilityPath = noIndexPaths.includes(path);
+    const isMissingOrInvalidRoute =
+      path !== '/' &&
+      (
+        (segments.length === 1 && path === '/post') ||
+        (segments.length === 1 && path === '/section')
+      );
 
     const existingCanonical = document.querySelector(
       'link[rel="canonical"]'
@@ -144,7 +152,7 @@ function DynamicCanonical() {
       'meta[name="robots"]'
     );
 
-    if (noIndexPaths.includes(path)) {
+    if (isPrivateUtilityPath || isMissingOrInvalidRoute) {
       existingCanonical?.remove();
 
       let robots = existingRobots;
