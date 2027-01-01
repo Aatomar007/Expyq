@@ -11,7 +11,7 @@ import {
 import { api, pick } from '../lib/api';
 
 import { Empty } from './PaperTable';
-import { PageTitle, useSeo, seoTitle, truncateMetaDescription } from './Pages';
+import { PageTitle, ContentBody, useSeo, useBreadcrumbSchema, seoTitle, truncateMetaDescription } from './Pages';
 
 const INFO_KEYS = [
   'important_dates',
@@ -111,7 +111,7 @@ export function PostPage({ data, lang, t }) {
     robots?.remove();
   }, [post]);
 
-  // Pre-render readiness signal
+  useBreadcrumbSchema(post ? [{ name: 'Home', path: '/' }, ...(section ? [{ name: pick(lang, section, 'name'), path: `/section/${section.id}` }] : []), { name: postTitle, path: `/post/${id}` }] : []);\n\n  // Pre-render readiness signal
   useEffect(() => {
     if (post === undefined) {
       delete document.documentElement.dataset.pageReady;
@@ -372,7 +372,7 @@ export function SectionPage({ data, lang, t }) {
     };
   }, [id]);
 
-  if (!section) {
+  useBreadcrumbSchema(section ? [{ name: 'Home', path: '/' }, { name: sectionName, path: `/section/${id}` }] : []);\n\n  if (!section) {
     return (
       <section className="content">
         <Empty title="Section not found" />
