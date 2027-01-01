@@ -24,7 +24,7 @@ const categoryPath = (category) =>
   category ? `/${slugOf(category)}/` : '/';
 
 const seoTitle = (parts, maxLength = 60) => {
-  const clean = parts.filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim();
+  const clean = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
   return clean.slice(0, maxLength - 1).trimEnd() + '…';
 };
