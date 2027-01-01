@@ -23,6 +23,12 @@ const slugOf = (x) =>
 const categoryPath = (category) =>
   category ? `/${slugOf(category)}/` : '/';
 
+const seoTitle = (parts, maxLength = 60) => {
+  const clean = parts.filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  return clean.slice(0, maxLength - 1).trimEnd() + '…';
+};
+
 const examPath = (category, exam) =>
   category && exam
     ? `/${slugOf(category)}/${slugOf(exam)}`
@@ -45,7 +51,7 @@ const matches = (paper, query) =>
 export const PageTitle = ({ eyebrow, title, sub }) => (
   <div className="page-title">
     <p className="eyebrow">{eyebrow}</p>
-    <h2>{title}</h2>
+    <h1>{title}</h1>
     {sub && <p>{sub}</p>}
   </div>
 );
@@ -576,7 +582,7 @@ export function CategoryPage({
     .slice(0, 160);
 
   useSeo(
-    `${name} Previous Year Papers PDF – ExPYQ`,
+    seoTitle([`${name} Previous Year Papers`, '| ExPYQ']),
     desc
   );
 
@@ -767,7 +773,7 @@ export function ExamPage({
       : '/';
 
   useSeo(
-    `${name} Previous Year Question Papers PDF Download – ExPYQ`,
+    seoTitle([`${name} Previous Year Papers PDF`, '| ExPYQ']),
     desc
   );
 
@@ -989,13 +995,13 @@ export function PaperDetailPage({
     )
   );
 
-  const paperSeoTitle = [
+  const paperSeoTitle = seoTitle([
     title,
-    examName,
     paper?.year ? `(${paper.year})` : '',
-    'Previous Year Question Paper PDF',
+    examName,
+    'Question Paper PDF',
     '| ExPYQ'
-  ].filter(Boolean).join(' ');
+  ]);
 
   const paperSeoDescription = [
     `Download ${title}`,
