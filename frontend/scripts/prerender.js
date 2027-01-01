@@ -498,7 +498,7 @@ async function prerender() {
         const dataScript = `<script>window.__EXPYQ_PRERENDER_DATA__=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob("${encodedData}"),c=>c.charCodeAt(0))));</script>`;
         const htmlWithData = html.replace(
           /<head>/i,
-          (head) => `${head}\\n${dataScript}`
+          (head) => `${head}\n${dataScript}`
         );
 
         if (htmlWithData === html) {
