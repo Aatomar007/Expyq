@@ -471,15 +471,8 @@ async function prerender() {
 
         await waitForReact(page, pathname);
 
-        // Wait briefly for remaining network requests.
-        await page.waitForNetworkIdle({
-          idleTime: 500,
-          timeout: 10000
-        }).catch(() => {
-          console.warn(
-            "Network idle timeout; continuing after readiness signals."
-          );
-        });
+        // React readiness already confirms that page data and metadata are rendered.
+        // Third-party analytics/network-idle waits are unnecessary for the HTML snapshot.
 
         const html = await page.content();
         const bootstrapData = await page.evaluate(
