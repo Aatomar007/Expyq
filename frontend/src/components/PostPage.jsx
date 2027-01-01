@@ -11,7 +11,7 @@ import {
 import { api, pick } from '../lib/api';
 
 import { Empty } from './PaperTable';
-import { PageTitle, useSeo } from './Pages';
+import { PageTitle, useSeo, seoTitle, truncateMetaDescription } from './Pages';
 
 const INFO_KEYS = [
   'important_dates',
@@ -84,18 +84,15 @@ export function PostPage({ data, lang, t }) {
     : '';
 
   // SEO metadata
-  const seoDescription = (
+  const seoDescription = truncateMetaDescription(
     postShortInfo ||
     postDetails ||
     `Read ${postTitle} and important updates on ExPYQ.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+  );
 
   useSeo(
     post
-      ? `${postTitle} – ${SITE_NAME}`
+      ? seoTitle([postTitle, '–', SITE_NAME])
       : 'Post not found | ExPYQ',
     seoDescription
   );
@@ -340,17 +337,14 @@ export function SectionPage({ data, lang, t }) {
     .join('. ');
 
   // SEO metadata
-  const seoDescription = (
+  const seoDescription = truncateMetaDescription(
     sectionDescription ||
     `Explore ${sectionName} articles, updates and useful study information on ExPYQ.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+  );
 
   useSeo(
     section && posts.length
-      ? `${sectionName} Updates | ${SITE_NAME}`
+      ? seoTitle([sectionName, 'Updates', '|', SITE_NAME])
       : 'Section not found | ExPYQ',
     seoDescription
   );
