@@ -89,6 +89,12 @@ export function useSeo(title, description) {
     setMeta('meta[property="og:description"]', 'property', 'og:description', cleanDescription);
     setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title || 'ExPYQ');
     setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', cleanDescription);
+    setMeta(
+      'meta[property="og:url"]',
+      'property',
+      'og:url',
+      window.location.href.split('#')[0]
+    );
   }, [title, description]);
 }
 
@@ -958,9 +964,26 @@ export function PaperDetailPage({
     )
   );
 
+  const paperSeoTitle = [
+    title,
+    examName,
+    paper?.year ? `(${paper.year})` : '',
+    'Previous Year Question Paper PDF',
+    '| ExPYQ'
+  ].filter(Boolean).join(' ');
+
+  const paperSeoDescription = [
+    `Download ${title}`,
+    paper?.year ? `(${paper.year})` : '',
+    `for ${examName}`,
+    categoryName ? `under ${categoryName}` : '',
+    'as a PDF on ExPYQ.',
+    paper?.about || ''
+  ].filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 160);
+
   useSeo(
-    `${title} PDF${paper?.year ? ` – ${paper.year}` : ''} | ExPYQ`,
-    desc
+    paperSeoTitle,
+    paperSeoDescription || desc
   );
 
   useCanonical(path);
