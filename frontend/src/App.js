@@ -325,7 +325,7 @@ function Header({
           }
           data-testid="language-toggle"
           type="button"
-          aria-label="Change language"
+          aria-label={lang === 'en' ? 'हिंदी' : 'EN'}
         >
           <Languages size={16} />
 
