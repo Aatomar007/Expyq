@@ -586,20 +586,6 @@ export function CategoryPage({
     desc
   );
 
-  useEffect(() => {
-    let robots = document.querySelector('meta[name="robots"]');
-    if (!cat || exams.length === 0) {
-      if (!robots) {
-        robots = document.createElement('meta');
-        robots.name = 'robots';
-        document.head.appendChild(robots);
-      }
-      robots.setAttribute('content', 'noindex, follow');
-      return () => robots?.remove();
-    }
-    robots?.remove();
-  }, [cat, exams.length]);
-
   useCanonical(path);
 
   useBreadcrumbSchema(
