@@ -93,10 +93,6 @@ function SeoItemRoute(props) {
       })
     : null;
 
-  if (exam) {
-    return <ExamPage {...props} />;
-  }
-
   useEffect(() => {
     let robots = document.querySelector('meta[name="robots"]');
     const dataReady = data.categories.length || data.exams.length || data.papers.length;
@@ -111,6 +107,10 @@ function SeoItemRoute(props) {
     }
     robots?.remove();
   }, [exam, paper, data.categories.length, data.exams.length, data.papers.length]);
+
+  if (exam) {
+    return <ExamPage {...props} />;
+  }
 
   if (paper) {
     return <PaperDetailPage {...props} />;
