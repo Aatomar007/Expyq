@@ -33,6 +33,83 @@ export const seoTitle = (parts, maxLength = 60) => {
   return shortened || clean.slice(0, maxLength).trim();
 };
 
+// Render plain text and lightweight Markdown safely, without allowing raw HTML.
+export function ContentBody({ value, className = '' }) {
+  const source = String(value || '').replace(/\\r\\n?/g, '\\n').trim();
+  if (!source) return null;
+  const lines = source.split('\\n');
+  const blocks = [];
+  let paragraph = [];
+  let list = [];
+  let listType = '';
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      blocks.push({ type: 'p', text: paragraph.join(' ').trim() });
+      paragraph = [];
+    }
+  };
+  const flushList = () => {
+    if (list.length) {
+      blocks.push({ type: listType, items: list });
+      list = [];
+      listType = '';
+    }
+  };
+  const isTableLine = (line) => /^\\s*\\|.*\\|\\s*$/.test(line);
+  const parseCells = (line) => line.trim().replace(/^\\|/, '').replace(/\\|$/, '').split('|').map(cell => cell.trim());
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) { flushParagraph(); flushList(); continue; }
+    if (isTableLine(line)) {
+      flushParagraph(); flushList();
+      const rows = [];
+      while (i < lines.length && isTableLine(lines[i].trim())) {
+        const cells = parseCells(lines[i]);
+        if (!cells.every(cell => /^:?-{3,}:?$/.test(cell))) rows.push(cells);
+        i += 1;
+      }
+      i -= 1;
+      if (rows.length) blocks.push({ type: 'table', rows });
+      continue;
+    }
+    const heading = line.match(/^(#{1,3})\\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); flushList();
+      blocks.push({ type: 'h' + heading[1].length, text: heading[2] });
+      continue;
+    }
+    const bullet = line.match(/^[-*•]\\s+(.+)$/);
+    const numbered = line.match(/^\\d+[.)]\\s+(.+)$/);
+    if (bullet || numbered) {
+      flushParagraph();
+      const nextType = bullet ? 'ul' : 'ol';
+      if (listType && listType !== nextType) flushList();
+      listType = nextType;
+      list.push((bullet || numbered)[1]);
+      continue;
+    }
+    flushList();
+    paragraph.push(line);
+  }
+  flushParagraph(); flushList();
+  return (
+    <div className={['content-body', className].filter(Boolean).join(' ')}>
+      {blocks.map((block, index) => {
+        if (block.type === 'ul' || block.type === 'ol') {
+          const Tag = block.type;
+          return <Tag key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</Tag>;
+        }
+        if (block.type === 'table') {
+          const [head, ...body] = block.rows;
+          return <div className="content-table-wrap" key={index}><table className="content-table"><thead><tr>{head.map((cell, cellIndex) => <th key={cellIndex}>{cell}</th>)}</tr></thead><tbody>{body.map((row, rowIndex) => <tr key={rowIndex}>{head.map((_, cellIndex) => <td key={cellIndex}>{row[cellIndex] || '—'}</td>)}</tr>)}</tbody></table></div>;
+        }
+        const Tag = block.type === 'h1' ? 'h2' : block.type === 'h2' ? 'h3' : block.type === 'h3' ? 'h4' : 'p';
+        return <Tag key={index}>{block.text}</Tag>;
+      })}
+    </div>
+  );
+}
+
 export const truncateMetaDescription = (value, maxLength = 160) => {
   const clean = (value || '').replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
