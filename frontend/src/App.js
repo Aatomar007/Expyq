@@ -93,6 +93,21 @@ function SeoItemRoute(props) {
       })
     : null;
 
+  useEffect(() => {
+    let robots = document.querySelector('meta[name="robots"]');
+    const dataReady = data.categories.length || data.exams.length || data.papers.length;
+    if (!exam && !paper && dataReady) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, follow');
+      return () => robots?.remove();
+    }
+    robots?.remove();
+  }, [exam, paper, data.categories.length, data.exams.length, data.papers.length]);
+
   if (exam) {
     return <ExamPage {...props} />;
   }
@@ -133,8 +148,8 @@ function DynamicCanonical() {
 
   useEffect(() => {
     const path = location.pathname || '/';
-
     const noIndexPaths = ['/saved', '/admin'];
+    const isPrivateUtilityPath = noIndexPaths.includes(path);
 
     const existingCanonical = document.querySelector(
       'link[rel="canonical"]'
@@ -144,7 +159,7 @@ function DynamicCanonical() {
       'meta[name="robots"]'
     );
 
-    if (noIndexPaths.includes(path)) {
+    if (isPrivateUtilityPath) {
       existingCanonical?.remove();
 
       let robots = existingRobots;
@@ -310,7 +325,7 @@ function Header({
           }
           data-testid="language-toggle"
           type="button"
-          aria-label="Change language"
+          aria-label={lang === 'en' ? 'हिंदी' : 'EN'}
         >
           <Languages size={16} />
 
@@ -409,6 +424,11 @@ export default function App() {
 
     try {
       const d = await getBootstrapData();
+
+      // Seed the next page load with the data used to prerender this route.
+      if (typeof window !== 'undefined') {
+        window.__EXPYQ_PRERENDER_DATA__ = d;
+      }
 
       setData(d);
 

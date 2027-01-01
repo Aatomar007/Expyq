@@ -26,6 +26,98 @@ function normalizePath(pathname) {
   return pathname.replace(/\/+$/, "") || "/";
 }
 
+function itemSlug(item) {
+  return item?.url_slug || item?.slug || item?.id || "";
+}
+
+function getPageDataForPath(pathname, source) {
+  const empty = {
+    categories: [],
+    exams: [],
+    papers: [],
+    sections: [],
+    posts: [],
+    settings: source.settings || {}
+  };
+  const segments = normalizePath(pathname).split("/").filter(Boolean);
+
+  if (!segments.length) {
+    return {
+      ...empty,
+      categories: source.categories || [],
+      exams: source.exams || [],
+      papers: source.papers || []
+    };
+  }
+
+  const [first, second] = segments;
+  const sections = source.sections || [];
+  const posts = source.posts || [];
+
+  if (first === "post") {
+    const post = posts.find((item) => item.id === second);
+    return {
+      ...empty,
+      posts: post ? [post] : [],
+      sections: post
+        ? sections.filter((item) => item.id === post.section_id)
+        : []
+    };
+  }
+
+  if (first === "section") {
+    const section = sections.find((item) => item.id === second);
+    return {
+      ...empty,
+      sections: section ? [section] : [],
+      posts: posts.filter((item) => item.section_id === second)
+    };
+  }
+
+  const categories = source.categories || [];
+  const allExams = source.exams || [];
+  const allPapers = source.papers || [];
+  let category = null;
+  let requestedExamId = null;
+
+  if (first === "category") {
+    category = categories.find((item) => item.id === second) || null;
+  } else if (first === "exam") {
+    const requestedExam = allExams.find((item) => item.id === second);
+    requestedExamId = requestedExam?.id || null;
+    category = categories.find((item) => item.id === requestedExam?.category_id) || null;
+  } else {
+    category = categories.find((item) => itemSlug(item) === first) || null;
+  }
+
+  if (!category) return empty;
+
+  const categoryExams = allExams.filter((item) => item.category_id === category.id);
+  const selectedExam = requestedExamId
+    ? categoryExams.find((item) => item.id === requestedExamId)
+    : categoryExams.find((item) => itemSlug(item) === second);
+
+  const selectedPaper = !selectedExam && second
+    ? allPapers.find((item) =>
+        itemSlug(item) === second &&
+        categoryExams.some((exam) => exam.id === item.exam_id)
+      )
+    : null;
+  const paperExam = selectedPaper
+    ? categoryExams.find((item) => item.id === selectedPaper.exam_id)
+    : null;
+  const relevantExams = selectedExam || paperExam
+    ? [selectedExam || paperExam]
+    : categoryExams;
+  const relevantExamIds = new Set(relevantExams.map((item) => item.id));
+
+  return {
+    ...empty,
+    categories: [category],
+    exams: relevantExams,
+    papers: allPapers.filter((item) => relevantExamIds.has(item.exam_id))
+  };
+}
 function isLegacyIdRoute(pathname) {
   const normalized = normalizePath(pathname);
 
@@ -379,20 +471,35 @@ async function prerender() {
 
         await waitForReact(page, pathname);
 
-        // Wait briefly for remaining network requests.
-        await page.waitForNetworkIdle({
-          idleTime: 500,
-          timeout: 10000
-        }).catch(() => {
-          console.warn(
-            "Network idle timeout; continuing after readiness signals."
-          );
-        });
+        // React readiness already confirms that page data and metadata are rendered.
+        // Third-party analytics/network-idle waits are unnecessary for the HTML snapshot.
 
         const html = await page.content();
+        const bootstrapData = await page.evaluate(
+          () => window.__EXPYQ_PRERENDER_DATA__ || null
+        );
+
+        if (!bootstrapData) {
+          throw new Error("Bootstrap data was not available for stable prerendering.");
+        }
+
+        const pageData = getPageDataForPath(pathname, bootstrapData);
+        const encodedData = Buffer.from(
+          JSON.stringify(pageData),
+          "utf8"
+        ).toString("base64");
+        const dataScript = `<script>window.__EXPYQ_PRERENDER_DATA__=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob("${encodedData}"),c=>c.charCodeAt(0))));</script>`;
+        const htmlWithData = html.replace(
+          /<head>/i,
+          (head) => `${head}\n${dataScript}`
+        );
+
+        if (htmlWithData === html) {
+          throw new Error("Could not inject prerender bootstrap data into the document head.");
+        }
 
         const canonicalUrl = validateHtml(
-          html,
+          htmlWithData,
           expectedCanonical,
           pathname
         );
@@ -415,7 +522,7 @@ async function prerender() {
 
         const outputFile = path.join(outputDir, "index.html");
 
-        fs.writeFileSync(outputFile, html, "utf8");
+        fs.writeFileSync(outputFile, htmlWithData, "utf8");
 
         console.log(`Saved: ${outputFile}`);
         console.log(`Title: ${await page.title()}`);

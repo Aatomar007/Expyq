@@ -11,7 +11,7 @@ import {
 import { api, pick } from '../lib/api';
 
 import { Empty } from './PaperTable';
-import { PageTitle, useSeo } from './Pages';
+import { PageTitle, useSeo, seoTitle, truncateMetaDescription } from './Pages';
 
 const INFO_KEYS = [
   'important_dates',
@@ -84,19 +84,32 @@ export function PostPage({ data, lang, t }) {
     : '';
 
   // SEO metadata
-  const seoDescription = (
+  const seoDescription = truncateMetaDescription(
     postShortInfo ||
     postDetails ||
     `Read ${postTitle} and important updates on ExPYQ.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+  );
 
   useSeo(
-    `${postTitle} – ${SITE_NAME}`,
+    post
+      ? seoTitle([postTitle, '–', SITE_NAME])
+      : 'Post not found | ExPYQ',
     seoDescription
   );
+
+  useEffect(() => {
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!post) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, follow');
+      return () => robots?.remove();
+    }
+    robots?.remove();
+  }, [post]);
 
   // Pre-render readiness signal
   useEffect(() => {
@@ -324,18 +337,31 @@ export function SectionPage({ data, lang, t }) {
     .join('. ');
 
   // SEO metadata
-  const seoDescription = (
+  const seoDescription = truncateMetaDescription(
     sectionDescription ||
     `Explore ${sectionName} articles, updates and useful study information on ExPYQ.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+  );
 
   useSeo(
-    `${sectionName} – ${SITE_NAME}`,
+    section && posts.length
+      ? seoTitle([sectionName, 'Updates', '|', SITE_NAME])
+      : 'Section not found | ExPYQ',
     seoDescription
   );
+
+  useEffect(() => {
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!section || posts.length === 0) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, follow');
+      return () => robots?.remove();
+    }
+    robots?.remove();
+  }, [section, posts.length]);
 
   // Pre-render readiness signal
   useEffect(() => {
@@ -366,11 +392,11 @@ export function SectionPage({ data, lang, t }) {
         {t.home}
       </Link>
 
-      <PageTitle
-        eyebrow={t.library}
-        title={sectionName}
-        sub={`${posts.length}`}
-      />
+      <header className="page-title">
+        <p className="eyebrow">{t.library}</p>
+        <h1>{sectionName} Updates and Articles</h1>
+        <p>{posts.length} articles</p>
+      </header>
 
       {posts.length === 0 ? (
         <Empty title={t.noPosts} />

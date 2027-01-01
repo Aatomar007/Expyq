@@ -60,6 +60,23 @@ db = client[os.environ['DB_NAME']]
 app = FastAPI()
 api = APIRouter(prefix='/api')
 
+
+async def check_database_connection():
+    try:
+        await db.command('ping')
+    except Exception as exc:
+        logger.exception('Database health check failed')
+        raise HTTPException(
+            status_code=503,
+            detail='Database unavailable'
+        ) from exc
+
+
+@app.api_route('/', methods=['GET', 'HEAD'])
+async def root_health():
+    await check_database_connection()
+    return {'service': 'ExPYQ API', 'status': 'ok'}
+
 app.add_middleware(
     GZipMiddleware,
     minimum_size=1000
@@ -1206,77 +1223,120 @@ async def ensure_categories():
 
 @api.get('/sitemap.xml')
 async def sitemap(request: Request):
+    """Publish only useful, reachable public pages in the canonical sitemap."""
     base = SITE_URL.rstrip('/')
     today = now_iso()[:10]
-    urls = [(f'{base}/', today)]
 
-    categories_by_id = {}
-    async for category in db.categories.find({}, {'_id': 0}):
-        categories_by_id[category['id']] = category
-        date = (category.get('created_at') or today)[:10]
-        category_slug = category.get('url_slug')
-        if category_slug:
-            urls.append((f"{base}/{category_slug}/", date))
-
-    async for exam in db.exams.find({}, {'_id': 0}):
-        category = categories_by_id.get(exam.get('category_id'))
-        if not category:
-            continue
-
-        category_slug = category.get('url_slug')
-        exam_slug = exam.get('url_slug')
-        date = (exam.get('created_at') or today)[:10]
-
-        if category_slug and exam_slug:
-            urls.append((f"{base}/{category_slug}/{exam_slug}", date))
-
-    async for paper in db.papers.find({}, {'_id': 0}):
-        exam = await db.exams.find_one(
-            {'id': paper.get('exam_id')},
-            {'_id': 0, 'category_id': 1, 'created_at': 1}
+    def lastmod(record, fallback=today):
+        value = (
+            record.get('updated_at')
+            or record.get('created_at')
+            or fallback
         )
-        if not exam:
-            continue
+        return str(value)[:10]
+
+    categories = await db.categories.find({}, {'_id': 0}).to_list(50000)
+    exams = await db.exams.find({}, {'_id': 0}).to_list(50000)
+    papers = await db.papers.find({}, {'_id': 0}).to_list(50000)
+
+    categories_by_id = {item['id']: item for item in categories}
+    exams_by_id = {item['id']: item for item in exams}
+
+    published_papers = [
+        paper for paper in papers
+        if paper.get('url_slug')
+        and (
+            paper.get('drive_file_id')
+            or paper.get('drive_url')
+            or paper.get('official_url')
+            or paper.get('file_path')
+        )
+        and paper.get('exam_id') in exams_by_id
+    ]
+
+    papers_by_exam = {}
+    for paper in published_papers:
+        papers_by_exam.setdefault(paper['exam_id'], []).append(paper)
+
+    eligible_exam_ids = {
+        exam_id for exam_id, items in papers_by_exam.items() if items
+    }
+
+    urls = [(f'{base}/', today)]
+    eligible_category_ids = set()
+    for exam_id in eligible_exam_ids:
+        exam = exams_by_id[exam_id]
+        category_id = exam.get('category_id')
+        category = categories_by_id.get(category_id)
+        if category and category.get('url_slug'):
+            eligible_category_ids.add(category_id)
+
+    for category_id in eligible_category_ids:
+        category = categories_by_id[category_id]
+        urls.append((f"{base}/{category['url_slug']}/", lastmod(category)))
+
+    for exam_id in eligible_exam_ids:
+        exam = exams_by_id[exam_id]
         category = categories_by_id.get(exam.get('category_id'))
-        if not category:
+        if not category or not category.get('url_slug') or not exam.get('url_slug'):
             continue
+        urls.append((
+            f"{base}/{category['url_slug']}/{exam['url_slug']}",
+            lastmod(exam)
+        ))
 
-        category_slug = category.get('url_slug')
-        paper_slug = paper.get('url_slug')
-        if category_slug and paper_slug:
-            date = (
-                paper.get('created_at')
-                or exam.get('created_at')
-                or today
-            )[:10]
-            urls.append((f"{base}/{category_slug}/{paper_slug}", date))
+    for paper in published_papers:
+        exam = exams_by_id.get(paper.get('exam_id'))
+        category = categories_by_id.get((exam or {}).get('category_id'))
+        if not exam or not category or not category.get('url_slug'):
+            continue
+        urls.append((
+            f"{base}/{category['url_slug']}/{paper['url_slug']}",
+            lastmod(paper, lastmod(exam))
+        ))
 
-    async for post in db.posts.find(
-        {}, {'_id': 0, 'id': 1, 'updated_at': 1}
-    ):
-        date = (post.get('updated_at') or today)[:10]
-        urls.append((f"{base}/post/{post['id']}", date))
+    published_posts = await db.posts.find(
+        {}, {'_id': 0, 'id': 1, 'section_id': 1, 'title': 1,
+             'short_info': 1, 'details': 1, 'updated_at': 1,
+             'created_at': 1}
+    ).to_list(50000)
 
-    async for section in db.sections.find(
-        {}, {'_id': 0, 'id': 1, 'created_at': 1}
-    ):
-        date = (section.get('created_at') or today)[:10]
-        urls.append((f"{base}/section/{section['id']}", date))
+    eligible_posts = [
+        post for post in published_posts
+        if post.get('id')
+        and str(post.get('title') or '').strip()
+        and (
+            str(post.get('short_info') or '').strip()
+            or str(post.get('details') or '').strip()
+        )
+    ]
 
-    # Remove duplicate URLs while preserving order.
-    unique_urls = []
-    seen = set()
+    for post in eligible_posts:
+        urls.append((f"{base}/post/{post['id']}", lastmod(post)))
+
+    eligible_section_ids = {
+        post.get('section_id')
+        for post in eligible_posts
+        if post.get('section_id')
+    }
+    if eligible_section_ids:
+        async for section in db.sections.find(
+            {'id': {'$in': list(eligible_section_ids)}},
+            {'_id': 0, 'id': 1, 'created_at': 1, 'updated_at': 1}
+        ):
+            urls.append((f"{base}/section/{section['id']}", lastmod(section)))
+
+    unique_urls = {}
     for url, date in urls:
-        if url not in seen:
-            seen.add(url)
-            unique_urls.append((url, date))
+        if url not in unique_urls or date > unique_urls[url]:
+            unique_urls[url] = date
 
     body = '\n'.join(
         '  <url>\n'
         f'    <loc>{html.escape(url)}</loc>\n'
         f'    <lastmod>{html.escape(date)}</lastmod>\n'
         '  </url>'
-        for url, date in unique_urls
+        for url, date in unique_urls.items()
     )
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -1290,13 +1350,15 @@ async def sitemap(request: Request):
         headers={'Cache-Control': 'public, max-age=300'}
     )
 
+
 # --------------------------------------------------
 # HEALTH
 # --------------------------------------------------
 
 @api.get('/health')
 async def health():
-    return {'status': 'ok'}
+    await check_database_connection()
+    return {'status': 'ok', 'database': 'ok'}
 
 
 # --------------------------------------------------

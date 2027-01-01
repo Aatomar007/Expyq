@@ -23,6 +23,24 @@ const slugOf = (x) =>
 const categoryPath = (category) =>
   category ? `/${slugOf(category)}/` : '/';
 
+export const seoTitle = (parts, maxLength = 60) => {
+  const clean = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const shortened = clean.slice(0, maxLength)
+    .replace(/\s+\S*$/, '')
+    .replace(/[\s|–—-]+$/, '')
+    .trim();
+  return shortened || clean.slice(0, maxLength).trim();
+};
+
+export const truncateMetaDescription = (value, maxLength = 160) => {
+  const clean = (value || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const candidate = clean.slice(0, maxLength + 1);
+  const boundary = candidate.lastIndexOf(' ');
+  return (boundary > 100 ? candidate.slice(0, boundary) : clean.slice(0, maxLength)).trim();
+};
+
 const examPath = (category, exam) =>
   category && exam
     ? `/${slugOf(category)}/${slugOf(exam)}`
@@ -68,10 +86,30 @@ export function useSeo(title, description) {
       document.head.appendChild(meta);
     }
 
-    meta.content = (description || '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 160);
+    const cleanDescription = truncateMetaDescription(description);
+
+    meta.content = cleanDescription;
+
+    const setMeta = (selector, attribute, value, content) => {
+      let node = document.querySelector(selector);
+      if (!node) {
+        node = document.createElement('meta');
+        node.setAttribute(attribute, value);
+        document.head.appendChild(node);
+      }
+      node.setAttribute('content', content);
+    };
+
+    setMeta('meta[property="og:title"]', 'property', 'og:title', title || 'ExPYQ');
+    setMeta('meta[property="og:description"]', 'property', 'og:description', cleanDescription);
+    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title || 'ExPYQ');
+    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', cleanDescription);
+    setMeta(
+      'meta[property="og:url"]',
+      'property',
+      'og:url',
+      window.location.href.split('#')[0]
+    );
   }, [title, description]);
 }
 
@@ -94,6 +132,14 @@ function useCanonical(path) {
     }
 
     node.href = new URL(path, SITE_URL).href;
+
+    let ogUrl = document.querySelector('meta[property="og:url"]');
+    if (!ogUrl) {
+      ogUrl = document.createElement('meta');
+      ogUrl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrl);
+    }
+    ogUrl.setAttribute('content', node.href);
   }, [path]);
 }
 
@@ -204,18 +250,27 @@ export function Home({
 
   const categories = useMemo(
     () =>
-      [...data.categories].sort((a, b) =>
-        (
-          b.updated_at ||
-          b.created_at ||
-          ''
-        ).localeCompare(
-          a.updated_at ||
-          a.created_at ||
-          ''
+      [...data.categories]
+        .filter((category) =>
+          data.exams.some((exam) =>
+            exam.category_id === category.id &&
+            data.papers.some((paper) =>
+              paper.exam_id === exam.id && canDownload(paper)
+            )
+          )
         )
-      ),
-    [data.categories]
+        .sort((a, b) =>
+          (
+            b.updated_at ||
+            b.created_at ||
+            ''
+          ).localeCompare(
+            a.updated_at ||
+            a.created_at ||
+            ''
+          )
+        ),
+    [data.categories, data.exams, data.papers]
   );
 
   const pinned = categories.filter(
@@ -361,7 +416,11 @@ function CategoryBox({
 }) {
   const exams = useMemo(() => {
     const list = data.exams.filter(
-      (exam) => exam.category_id === c.id
+      (exam) =>
+        exam.category_id === c.id &&
+        data.papers.some(
+          (paper) => paper.exam_id === exam.id && canDownload(paper)
+        )
     );
 
     if (pinned) {
@@ -373,7 +432,7 @@ function CategoryBox({
     }
 
     return list;
-  }, [data.exams, c.id, pinned]);
+  }, [data.exams, data.papers, c.id, pinned]);
 
   const categoryName = pick(lang, c, 'name');
 
@@ -490,9 +549,13 @@ export function CategoryPage({
   const exams = useMemo(
     () =>
       data.exams.filter(
-        (exam) => exam.category_id === cat?.id
+        (exam) =>
+          exam.category_id === cat?.id &&
+          data.papers.some(
+            (paper) => paper.exam_id === exam.id && canDownload(paper)
+          )
       ),
-    [data.exams, cat?.id]
+    [data.exams, data.papers, cat?.id]
   );
 
   const counts = usePaperCounts(data.papers);
@@ -504,10 +567,22 @@ export function CategoryPage({
     ? categoryPath(cat)
     : '/';
 
-  const examNames = exams
-    .map((exam) => pick(lang, exam, 'name'))
-    .filter(Boolean)
-    .join(', ');
+  const examIds = new Set(exams.map((exam) => exam.id));
+  const availablePapers = data.papers.filter(
+    (paper) => examIds.has(paper.exam_id) && canDownload(paper)
+  );
+  const categoryPaperCount = availablePapers.length;
+  const availableYears = [...new Set(
+    availablePapers
+      .map((paper) => String(paper.year || '').trim())
+      .filter((year) => year && Number.isFinite(Number(year)))
+      .map(Number)
+  )].sort((a, b) => a - b);
+  const yearSummary = availableYears.length === 1
+    ? ' from ' + availableYears[0]
+    : availableYears.length > 1
+      ? ' from ' + availableYears[0] + '–' + availableYears[availableYears.length - 1]
+      : '';
 
   const categoryIntro =
     pick(lang, cat, 'description') ||
@@ -518,21 +593,33 @@ export function CategoryPage({
         : `Explore ${name} previous year question papers, exam-wise PYQs and available preparation resources on ExPYQ.`
     );
 
-  const desc = (
-    `Download ${name} previous year question papers and exam-wise preparation papers${
-      examNames ? ` including ${examNames}` : ''
-    }.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+  const desc = truncateMetaDescription(
+    'Download ' + name + ' previous year question papers (PYQs) in PDF format. Explore ' + exams.length + ' exams and ' + categoryPaperCount + ' available papers' + yearSummary + ' on ExPYQ.'
+  );
 
   useSeo(
-    `${name} Previous Year Papers PDF – ExPYQ`,
+    seoTitle([name, 'PYQ Papers', '| ExPYQ']),
     desc
   );
 
   useCanonical(path);
+
+  useEffect(() => {
+    if (!data.categories.length) return;
+
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!cat || exams.length === 0) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, follow');
+      return () => robots?.remove();
+    }
+
+    robots?.remove();
+  }, [cat, exams.length, data.categories.length]);
 
   useBreadcrumbSchema(
     cat
@@ -563,18 +650,26 @@ export function CategoryPage({
         {t.back}
       </Link>
 
-      <PageTitle
-        eyebrow={t.categories}
-        title={name}
-        sub={cat.eligibility}
-      />
+      <header className="page-title">
+        <p className="eyebrow">{t.categories}</p>
+        <h1>{name} Previous Year Question Papers</h1>
+        {cat.eligibility && <p>{cat.eligibility}</p>}
+      </header>
 
       <p className="about-block">
         {categoryIntro}
       </p>
 
+      {exams.length > 0 && (
+        <p className="about-block">
+          {lang === 'hi'
+            ? 'इस श्रेणी में ' + exams.length + ' परीक्षाओं के ' + categoryPaperCount + ' डाउनलोड योग्य प्रश्नपत्र' + yearSummary + ' उपलब्ध हैं। नीचे परीक्षा चुनकर उसके पेपर देखें।'
+            : 'This library currently lists ' + exams.length + ' exams and ' + categoryPaperCount + ' downloadable papers' + yearSummary + '. Choose an exam below to browse its available question papers.'}
+        </p>
+      )}
+
       <h2>
-        {name} Previous Year Question Papers
+        {lang === 'hi' ? 'उपलब्ध परीक्षाएँ और प्रश्नपत्र' : 'Available exams and question papers'}
       </h2>
 
       {!exams.length ? (
@@ -704,14 +799,11 @@ export function ExamPage({
     exam?.description ||
     '';
 
-  const desc = (
+  const desc = truncateMetaDescription(
     about ||
     examDescription ||
-    `Download ${name} previous year question papers PDF and explore available exam papers on ExPYQ.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+    'Download ' + name + ' previous year question papers PDF and explore available exam papers on ExPYQ.'
+  );
 
   const path =
     cat && exam
@@ -719,9 +811,23 @@ export function ExamPage({
       : '/';
 
   useSeo(
-    `${name} Previous Year Question Papers PDF Download – ExPYQ`,
+    seoTitle([name, 'PYQ Papers PDF', '| ExPYQ']),
     desc
   );
+
+  useEffect(() => {
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!exam || !all.some(canDownload)) {
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.name = 'robots';
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, follow');
+      return () => robots?.remove();
+    }
+    robots?.remove();
+  }, [exam, all]);
 
   useCanonical(path);
 
@@ -919,13 +1025,10 @@ export function PaperDetailPage({
   const examName =
     pick(lang, exam, 'name') || 'Exam';
 
-  const desc = (
+  const desc = truncateMetaDescription(
     paper?.about ||
-    `${title} ${paper?.year || ''} question paper PDF. View and download previous year question paper on ExPYQ.`
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
+    title + ' ' + (paper?.year || '') + ' question paper PDF. View and download previous year question paper on ExPYQ.'
+  );
 
   const path =
     paper && category
@@ -941,9 +1044,26 @@ export function PaperDetailPage({
     )
   );
 
+  const paperSeoTitle = seoTitle([
+    title,
+    paper?.year ? `(${paper.year})` : '',
+    examName,
+    'PYQ PDF',
+    '| ExPYQ'
+  ]);
+
+  const paperSeoDescription = truncateMetaDescription([
+    'Download ' + title,
+    paper?.year ? '(' + paper.year + ')' : '',
+    'for ' + examName,
+    categoryName ? 'under ' + categoryName : '',
+    'as a PDF on ExPYQ.',
+    paper?.about || ''
+  ].filter(Boolean).join(' '));
+
   useSeo(
-    `${title} PDF${paper?.year ? ` – ${paper.year}` : ''} | ExPYQ`,
-    desc
+    paperSeoTitle,
+    paperSeoDescription || desc
   );
 
   useCanonical(path);
