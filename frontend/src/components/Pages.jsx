@@ -733,9 +733,9 @@ export function CategoryPage({
         {cat.eligibility && <p>{cat.eligibility}</p>}
       </header>
 
-      <p className="about-block">
-        {categoryIntro}
-      </p>
+      <div className="about-block">
+        <ContentBody value={categoryIntro} />
+      </div>
 
       {exams.length > 0 && (
         <p className="about-block">
@@ -982,12 +982,12 @@ export function ExamPage({
             className="about-block"
             data-testid="exam-about"
           >
-            {about}
+            <ContentBody value={about} />
           </div>
         ) : (
           examDescription && (
             <div className="about-block">
-              {examDescription}
+              <ContentBody value={examDescription} />
             </div>
           )
         )}
@@ -1211,7 +1211,7 @@ export function PaperDetailPage({
 
         {paper.about && (
           <div className="about-block">
-            {paper.about}
+            <ContentBody value={paper.about} />
           </div>
         )}
 
