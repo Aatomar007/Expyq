@@ -35,9 +35,9 @@ export const seoTitle = (parts, maxLength = 60) => {
 
 // Render plain text and lightweight Markdown safely, without allowing raw HTML.
 export function ContentBody({ value, className = '' }) {
-  const source = String(value || '').replace(/\\r\\n?/g, '\\n').trim();
+  const source = String(value || '').replace(/\r\n?/g, '\n').trim();
   if (!source) return null;
-  const lines = source.split('\\n');
+  const lines = source.split('\n');
   const blocks = [];
   let paragraph = [];
   let list = [];
@@ -55,8 +55,8 @@ export function ContentBody({ value, className = '' }) {
       listType = '';
     }
   };
-  const isTableLine = (line) => /^\\s*\\|.*\\|\\s*$/.test(line);
-  const parseCells = (line) => line.trim().replace(/^\\|/, '').replace(/\\|$/, '').split('|').map(cell => cell.trim());
+  const isTableLine = (line) => /^\s*\|.*\|\s*$/.test(line);
+  const parseCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i].trim();
     if (!line) { flushParagraph(); flushList(); continue; }
@@ -72,14 +72,20 @@ export function ContentBody({ value, className = '' }) {
       if (rows.length) blocks.push({ type: 'table', rows });
       continue;
     }
-    const heading = line.match(/^(#{1,3})\\s+(.+)$/);
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
     if (heading) {
       flushParagraph(); flushList();
       blocks.push({ type: 'h' + heading[1].length, text: heading[2] });
       continue;
     }
-    const bullet = line.match(/^[-*•]\\s+(.+)$/);
-    const numbered = line.match(/^\\d+[.)]\\s+(.+)$/);
+    const colonHeading = line.match(/^(.{2,80}):$/);
+    if (colonHeading) {
+      flushParagraph(); flushList();
+      blocks.push({ type: 'h3', text: colonHeading[1] });
+      continue;
+    }
+    const bullet = line.match(/^[-*•]\s+(.+)$/);
+    const numbered = line.match(/^\d+[.)]\s+(.+)$/);
     if (bullet || numbered) {
       flushParagraph();
       const nextType = bullet ? 'ul' : 'ol';
