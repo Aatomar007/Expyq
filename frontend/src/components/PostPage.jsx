@@ -366,11 +366,11 @@ export function SectionPage({ data, lang, t }) {
         {t.home}
       </Link>
 
-      <PageTitle
-        eyebrow={t.library}
-        title={sectionName}
-        sub={`${posts.length}`}
-      />
+      <header className="page-title">
+        <p className="eyebrow">{t.library}</p>
+        <h1>{sectionName} Updates and Articles</h1>
+        <p>{posts.length} articles</p>
+      </header>
 
       {posts.length === 0 ? (
         <Empty title={t.noPosts} />
