@@ -60,6 +60,23 @@ db = client[os.environ['DB_NAME']]
 app = FastAPI()
 api = APIRouter(prefix='/api')
 
+
+async def check_database_connection():
+    try:
+        await db.command('ping')
+    except Exception as exc:
+        logger.exception('Database health check failed')
+        raise HTTPException(
+            status_code=503,
+            detail='Database unavailable'
+        ) from exc
+
+
+@app.api_route('/', methods=['GET', 'HEAD'])
+async def root_health():
+    await check_database_connection()
+    return {'service': 'ExPYQ API', 'status': 'ok'}
+
 app.add_middleware(
     GZipMiddleware,
     minimum_size=1000
@@ -1340,7 +1357,8 @@ async def sitemap(request: Request):
 
 @api.get('/health')
 async def health():
-    return {'status': 'ok'}
+    await check_database_connection()
+    return {'status': 'ok', 'database': 'ok'}
 
 
 # --------------------------------------------------
