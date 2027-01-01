@@ -58,6 +58,8 @@ export function PostPage({ data, lang, t }) {
     };
   }, [id]);
 
+  const section = post ? data.sections.find((item) => item.id === post.section_id) : null;
+
   // Language-aware content
   const postTitle = post
     ? (
@@ -111,7 +113,9 @@ export function PostPage({ data, lang, t }) {
     robots?.remove();
   }, [post]);
 
-  useBreadcrumbSchema(post ? [{ name: 'Home', path: '/' }, ...(section ? [{ name: pick(lang, section, 'name'), path: `/section/${section.id}` }] : []), { name: postTitle, path: `/post/${id}` }] : []);\n\n  // Pre-render readiness signal
+  useBreadcrumbSchema(post ? [{ name: 'Home', path: '/' }, ...(section ? [{ name: pick(lang, section, 'name'), path: `/section/${section.id}` }] : []), { name: postTitle, path: `/post/${id}` }] : []);
+
+  // Pre-render readiness signal
   useEffect(() => {
     if (post === undefined) {
       delete document.documentElement.dataset.pageReady;
@@ -142,10 +146,6 @@ export function PostPage({ data, lang, t }) {
       </section>
     );
   }
-
-  const section = data.sections.find(
-    (item) => item.id === post.section_id
-  );
 
   const exam = data.exams.find(
     (item) => item.id === post.exam_id
@@ -219,7 +219,7 @@ export function PostPage({ data, lang, t }) {
             className="about-block"
             data-testid="post-details-text"
           >
-            {postDetails}
+            <ContentBody value={postDetails} />
           </div>
         )}
       </header>
@@ -372,7 +372,9 @@ export function SectionPage({ data, lang, t }) {
     };
   }, [id]);
 
-  useBreadcrumbSchema(section ? [{ name: 'Home', path: '/' }, { name: sectionName, path: `/section/${id}` }] : []);\n\n  if (!section) {
+  useBreadcrumbSchema(section ? [{ name: 'Home', path: '/' }, { name: sectionName, path: `/section/${id}` }] : []);
+
+  if (!section) {
     return (
       <section className="content">
         <Empty title="Section not found" />
