@@ -425,6 +425,11 @@ export default function App() {
     try {
       const d = await getBootstrapData();
 
+      // Seed the next page load with the data used to prerender this route.
+      if (typeof window !== 'undefined') {
+        window.__EXPYQ_PRERENDER_DATA__ = d;
+      }
+
       setData(d);
 
       dataRef.current = d;
