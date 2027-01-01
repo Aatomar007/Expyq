@@ -26,7 +26,10 @@ const categoryPath = (category) =>
 const seoTitle = (parts, maxLength = 60) => {
   const clean = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLength) return clean;
-  const shortened = clean.slice(0, maxLength).replace(/\s+\S*$/, '').trim();
+  const shortened = clean.slice(0, maxLength)
+    .replace(/\s+\S*$/, '')
+    .replace(/[\s|–—-]+$/, '')
+    .trim();
   return shortened || clean.slice(0, maxLength).trim();
 };
 
@@ -570,11 +573,16 @@ export function CategoryPage({
   );
   const categoryPaperCount = availablePapers.length;
   const availableYears = [...new Set(
-    availablePapers.map((paper) => Number(paper.year)).filter(Number.isFinite)
+    availablePapers
+      .map((paper) => String(paper.year || '').trim())
+      .filter((year) => year && Number.isFinite(Number(year)))
+      .map(Number)
   )].sort((a, b) => a - b);
-  const yearSummary = availableYears.length
-    ? ' from ' + availableYears[0] + '–' + availableYears[availableYears.length - 1]
-    : '';
+  const yearSummary = availableYears.length === 1
+    ? ' from ' + availableYears[0]
+    : availableYears.length > 1
+      ? ' from ' + availableYears[0] + '–' + availableYears[availableYears.length - 1]
+      : '';
 
   const categoryIntro =
     pick(lang, cat, 'description') ||
