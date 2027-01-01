@@ -582,7 +582,7 @@ export function CategoryPage({
     .slice(0, 160);
 
   useSeo(
-    seoTitle([`${name} Previous Year Papers`, '| ExPYQ']),
+    `${name} PYQ Papers | ExPYQ`,
     desc
   );
 
@@ -773,7 +773,7 @@ export function ExamPage({
       : '/';
 
   useSeo(
-    seoTitle([`${name} Previous Year Papers PDF`, '| ExPYQ']),
+    `${name} PYQ Papers PDF | ExPYQ`,
     desc
   );
 
@@ -995,13 +995,13 @@ export function PaperDetailPage({
     )
   );
 
-  const paperSeoTitle = seoTitle([
+  const paperSeoTitle = [
     title,
     paper?.year ? `(${paper.year})` : '',
     examName,
     'Question Paper PDF',
     '| ExPYQ'
-  ]);
+  ].filter(Boolean).join(' ');
 
   const paperSeoDescription = [
     `Download ${title}`,
