@@ -135,14 +135,6 @@ function DynamicCanonical() {
     const path = location.pathname || '/';
     const noIndexPaths = ['/saved', '/admin'];
     const isPrivateUtilityPath = noIndexPaths.includes(path);
-    const isUnmatchedDynamicPath =
-      !isPrivateUtilityPath &&
-      path !== '/' &&
-      path !== '/category' &&
-      path !== '/exam' &&
-      path !== '/post' &&
-      path !== '/section' &&
-      !['/404'].includes(path);
 
     const existingCanonical = document.querySelector(
       'link[rel="canonical"]'
@@ -152,7 +144,7 @@ function DynamicCanonical() {
       'meta[name="robots"]'
     );
 
-    if (isPrivateUtilityPath || isUnmatchedDynamicPath) {
+    if (isPrivateUtilityPath) {
       existingCanonical?.remove();
 
       let robots = existingRobots;
