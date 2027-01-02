@@ -1546,3 +1546,47 @@ a.category {
     font-size:12px;
   }
 }
+
+
+/* Compact outlined category chips — footer only */
+.site-footer .footer-category-links{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px 14px;
+  width:100%;
+  max-width:1040px;
+  margin:0 auto;
+}
+.site-footer .footer-category-links a{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  padding:8px 12px;
+  border:1px solid rgba(91,151,207,.52);
+  border-radius:999px;
+  background:rgba(20,54,86,.3);
+  color:#dce9f7;
+  font-size:clamp(12px,1.8vw,16px);
+  line-height:1.35;
+  text-align:center;
+  transition:background .2s,border-color .2s,color .2s;
+}
+.site-footer .footer-category-links a + a::before{content:none}
+.site-footer .footer-category-links a:hover{
+  background:rgba(44,111,174,.25);
+  border-color:#4d94ed;
+  color:#fff;
+  text-decoration:none;
+}
+@media(max-width:760px){
+  .site-footer .footer-category-links{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  .site-footer .footer-category-links a{
+    min-height:38px;
+    padding:7px 8px;
+    font-size:12px;
+  }
+}
