@@ -223,8 +223,8 @@ export function Home({
   const counts = usePaperCounts(data.papers);
 
   useSeo(
-  'ExPYQ – Download Sarkari Exam Original PYQs',
-  'Download original Sarkari Exam PYQs PDF for SSC, UPSC, CTET, UPTET, Teaching, Banking, Railways and State Government Exams.'
+  'ExPYQ – Previous Year Question Papers for Competitive Exams',
+  'Find exam-wise previous year question papers and practice PDFs for SSC, UPSC, Teaching, Banking, Railways and other competitive examinations on ExPYQ.'
 );
 
   useCanonical('/');
@@ -300,9 +300,9 @@ export function Home({
           </p>
 
           <h1>
-            Official Previous Year Question Papers
+            Previous Year Question Papers
             <span> (PYQ) </span>
-            of Indian Government Exams
+            for Competitive Exams
           </h1>
 
           <p className="hero-sub">
@@ -594,7 +594,7 @@ export function CategoryPage({
     );
 
   const desc = truncateMetaDescription(
-    'Download ' + name + ' previous year question papers (PYQs) in PDF format. Explore ' + exams.length + ' exams and ' + categoryPaperCount + ' available papers' + yearSummary + ' on ExPYQ.'
+    'Browse ' + name + ' previous year question papers on ExPYQ. Explore ' + exams.length + ' exams and ' + categoryPaperCount + ' available papers' + yearSummary + ', with exam-wise links to available practice PDFs.'
   );
 
   useSeo(
@@ -802,7 +802,7 @@ export function ExamPage({
   const desc = truncateMetaDescription(
     about ||
     examDescription ||
-    'Download ' + name + ' previous year question papers PDF and explore available exam papers on ExPYQ.'
+    'Explore ' + name + ' previous year question papers and available practice PDFs on ExPYQ. Check the listed year and paper details before opening a document.'
   );
 
   const path =
@@ -1053,11 +1053,10 @@ export function PaperDetailPage({
   ]);
 
   const paperSeoDescription = truncateMetaDescription([
-    'Download ' + title,
+    title,
     paper?.year ? '(' + paper.year + ')' : '',
-    'for ' + examName,
-    categoryName ? 'under ' + categoryName : '',
-    'as a PDF on ExPYQ.',
+    '| ' + examName,
+    '| Previous Year Question Paper PDF | ExPYQ',
     paper?.about || ''
   ].filter(Boolean).join(' '));
 
