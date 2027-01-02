@@ -31,6 +31,7 @@ import './pages.css';
 
 import { api } from './lib/api';
 import { copy } from './lib/i18n';
+import { AboutPage, ContactPage, PrivacyPolicyPage, TermsPage, DisclaimerPage } from './components/AdSensePages';
 
 import {
   Home,
@@ -631,6 +632,12 @@ export default function App() {
                 element={<SectionPage {...props} />}
               />
 
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+              <Route path="/terms-and-conditions" element={<TermsPage />} />
+              <Route path="/disclaimer" element={<DisclaimerPage />} />
+
               <Route
                 path="/saved"
                 element={<SavedPage {...props} />}
@@ -654,18 +661,32 @@ export default function App() {
           </Suspense>
         </main>
 
-        <footer>
-          Built for focused preparation
-          <span>•</span>
-          Official papers, clearer revision
-
-          <Link
-            to="/admin"
-            className="footer-admin"
-            data-testid="nav-admin"
-          >
-            admin
-          </Link>
+        <footer className="site-footer">
+          <div className="site-footer-inner">
+            <div className="footer-brand">
+              <strong>ExPYQ</strong>
+              <p>Previous year question papers and exam preparation resources.</p>
+              <p><a href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a></p>
+            </div>
+            <div className="footer-categories">
+              <h2>Exam Categories</h2>
+              <div className="footer-category-links">
+                {data.categories.map((category) => {
+                  const slug = category.url_slug || category.slug || category.id;
+                  const categoryName = category.name || category.name_en || category.title || 'Exam category';
+                  return (
+                    <Link key={category.id || slug} to={`/${slug}`}>
+                      {categoryName}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="footer-admin-link">
+              <Link to="/admin" className="footer-admin" data-testid="nav-admin">admin</Link>
+            </div>
+          </div>
+          <div className="footer-bottom">© {new Date().getFullYear()} ExPYQ. Built for focused preparation.</div>
         </footer>
 
         <Toaster
