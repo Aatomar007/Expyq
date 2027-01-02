@@ -674,20 +674,6 @@ export default function App() {
                 aatomar007@gmail.com
               </a>
             </div>
-            <section className="footer-section footer-categories" aria-label="Browse exam categories">
-              <h2>Browse Exam Categories</h2>
-              <div className="footer-category-links">
-                {data.categories.map((category) => {
-                  const slug = category.url_slug || category.slug || category.id;
-                  const categoryName = category.name || category.name_en || category.title || 'Exam category';
-                  return (
-                    <Link key={category.id || slug} to={`/${slug}`}>
-                      {categoryName}
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
             <nav className="footer-section footer-info-links" aria-label="Information and policies">
               <h2>Information</h2>
               <div className="footer-policy-links">
