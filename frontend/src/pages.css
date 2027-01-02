@@ -1382,7 +1382,7 @@ a.category {
 .footer-email{color:#e4edf6;text-decoration:none;font-size:13px;overflow-wrap:anywhere}
 .footer-email:hover,.footer-category-links a:hover,.footer-policy-links a:hover{color:#ffad7d;text-decoration:underline;text-underline-offset:3px}
 .footer-section h2{margin:3px 0 14px;color:#fff;font:700 14px Manrope,sans-serif;letter-spacing:.1px}
-.footer-category-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 16px}
+.footer-category-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}
 .footer-category-links a,.footer-policy-links a{min-width:0;color:#d5e1ec;text-decoration:none;font:500 12px/1.5 Manrope,sans-serif;overflow-wrap:anywhere}
 .footer-policy-links{display:grid;grid-template-columns:1fr;gap:10px}
 .footer-bottom{max-width:1120px;margin:25px auto 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.16);font:400 11px/1.5 Manrope,sans-serif;color:#b9c8d6;text-align:center}
