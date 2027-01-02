@@ -663,13 +663,13 @@ export default function App() {
 
         <footer className="site-footer">
           <div className="site-footer-inner">
-            <div className="footer-brand">
-              <strong>ExPYQ</strong>
+            <div className="footer-top">
+              <Link className="footer-logo" to="/">ExPYQ</Link>
               <p>Previous year question papers and exam preparation resources.</p>
-              <p><a href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a></p>
+              <a className="footer-email" href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a>
             </div>
-            <div className="footer-categories">
-              <h2>Exam Categories</h2>
+            <div className="footer-section footer-categories">
+              <h2>Browse Exam Categories</h2>
               <div className="footer-category-links">
                 {data.categories.map((category) => {
                   const slug = category.url_slug || category.slug || category.id;
@@ -682,11 +682,18 @@ export default function App() {
                 })}
               </div>
             </div>
-            <div className="footer-admin-link">
-              <Link to="/admin" className="footer-admin" data-testid="nav-admin">admin</Link>
-            </div>
+            <nav className="footer-section footer-info-links" aria-label="Information and policies">
+              <h2>Information</h2>
+              <div className="footer-policy-links">
+                <Link to="/about">About Us</Link>
+                <Link to="/contact">Contact Us</Link>
+                <Link to="/privacy-policy">Privacy Policy</Link>
+                <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
+                <Link to="/disclaimer">Disclaimer</Link>
+              </div>
+            </nav>
           </div>
-          <div className="footer-bottom">© {new Date().getFullYear()} ExPYQ. Built for focused preparation.</div>
+          <div className="footer-bottom">© {new Date().getFullYear()} ExPYQ. All rights reserved.</div>
         </footer>
 
         <Toaster
