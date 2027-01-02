@@ -306,8 +306,7 @@ export function Home({
           </h1>
 
           <p className="hero-sub">
-            Explore exam-wise previous year papers, PYQs and free PDF resources for teaching,
-            SSC, banking and other competitive examinations — all in one place.
+            Find exam-wise previous year question papers and practice PDFs for SSC, UPSC, Teaching, Banking, Railways and other competitive examinations. Browse available papers by exam and year to support your preparation.
           </p>
 
           <div className="hero-search">
@@ -590,7 +589,7 @@ export function CategoryPage({
     (
       lang === 'hi'
         ? `${name} के पिछले वर्षों के प्रश्नपत्र और उपलब्ध परीक्षा-वार PYQ यहाँ देखें।`
-        : `Explore ${name} previous year question papers, exam-wise PYQs and available preparation resources on ExPYQ.`
+        : `Browse available ${name} previous year question papers, exam listings and practice PDFs on ExPYQ. Select an examination to view its available papers.`
     );
 
   const desc = truncateMetaDescription(
