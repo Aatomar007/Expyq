@@ -400,6 +400,29 @@ function validateHtml(html, expectedCanonical, sourcePathname) {
 }
 
 // --------------------------------------------------
+// BOUNDED CLEANUP
+// --------------------------------------------------
+
+function withTimeout(promise, timeoutMs, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+// --------------------------------------------------
 // PRERENDER
 // --------------------------------------------------
 
@@ -571,13 +594,59 @@ async function prerender() {
     console.log("\nPrerendering completed successfully.");
 
   } finally {
+    // Chromium shutdown must not keep an otherwise successful Vercel build
+    // alive until the platform's maximum build duration is reached.
     if (browser) {
-      await browser.close();
+      const chromiumProcess = browser.process();
+
+      try {
+        await withTimeout(browser.close(), 10000, "Chromium shutdown");
+        console.log("Chromium closed successfully.");
+      } catch (error) {
+        console.warn("Chromium graceful shutdown did not finish:", error.message);
+
+        if (
+          chromiumProcess &&
+          chromiumProcess.exitCode === null &&
+          chromiumProcess.signalCode === null
+        ) {
+          const processExited = new Promise((resolve) => {
+            chromiumProcess.once("exit", resolve);
+          });
+
+          chromiumProcess.kill("SIGKILL");
+
+          try {
+            await withTimeout(processExited, 3000, "Chromium process exit");
+          } catch (killError) {
+            console.warn("Chromium process exit confirmation timed out:", killError.message);
+          }
+        }
+      }
     }
 
-    await new Promise((resolve) =>
-      server.close(resolve)
-    );
+    // Close the listener and any keep-alive sockets so server.close()
+    // cannot wait indefinitely for an idle browser connection.
+    if (server) {
+      const serverClosed = new Promise((resolve) => {
+        server.close(resolve);
+      });
+
+      if (typeof server.closeAllConnections === "function") {
+        server.closeAllConnections();
+      }
+
+      try {
+        await withTimeout(serverClosed, 5000, "Static server shutdown");
+        console.log("Static server closed successfully.");
+      } catch (error) {
+        console.warn("Static server shutdown did not finish:", error.message);
+
+        if (typeof server.closeAllConnections === "function") {
+          server.closeAllConnections();
+        }
+      }
+    }
   }
 }
 
