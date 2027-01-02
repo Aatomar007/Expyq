@@ -11,7 +11,7 @@ import {
 import { api, pick } from '../lib/api';
 
 import { Empty } from './PaperTable';
-import { PageTitle, useSeo, seoTitle, truncateMetaDescription } from './Pages';
+import { PageTitle, ContentBody, useSeo, useBreadcrumbSchema, seoTitle, truncateMetaDescription } from './Pages';
 
 const INFO_KEYS = [
   'important_dates',
@@ -57,6 +57,8 @@ export function PostPage({ data, lang, t }) {
       active = false;
     };
   }, [id]);
+
+  const section = post ? data.sections.find((item) => item.id === post.section_id) : null;
 
   // Language-aware content
   const postTitle = post
@@ -111,6 +113,8 @@ export function PostPage({ data, lang, t }) {
     robots?.remove();
   }, [post]);
 
+  useBreadcrumbSchema(post ? [{ name: 'Home', path: '/' }, ...(section ? [{ name: pick(lang, section, 'name'), path: `/section/${section.id}` }] : []), { name: postTitle, path: `/post/${id}` }] : []);
+
   // Pre-render readiness signal
   useEffect(() => {
     if (post === undefined) {
@@ -142,10 +146,6 @@ export function PostPage({ data, lang, t }) {
       </section>
     );
   }
-
-  const section = data.sections.find(
-    (item) => item.id === post.section_id
-  );
 
   const exam = data.exams.find(
     (item) => item.id === post.exam_id
@@ -219,7 +219,7 @@ export function PostPage({ data, lang, t }) {
             className="about-block"
             data-testid="post-details-text"
           >
-            {postDetails}
+            <ContentBody value={postDetails} />
           </div>
         )}
       </header>
@@ -371,6 +371,8 @@ export function SectionPage({ data, lang, t }) {
       delete document.documentElement.dataset.pageReady;
     };
   }, [id]);
+
+  useBreadcrumbSchema(section ? [{ name: 'Home', path: '/' }, { name: sectionName, path: `/section/${id}` }] : []);
 
   if (!section) {
     return (
