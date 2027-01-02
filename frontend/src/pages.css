@@ -1650,3 +1650,26 @@ a.category {
     word-break:normal;
   }
 }
+
+
+/* Footer-only typography refinement: smaller category heading and labels */
+.site-footer .footer-categories h2{
+  font-size:clamp(15px,2vw,21px);
+  line-height:1.35;
+  letter-spacing:.15px;
+}
+.site-footer .footer-category-links a{
+  font-size:clamp(11px,1.5vw,14px);
+  line-height:1.35;
+}
+@media(max-width:760px){
+  .site-footer .footer-categories h2{
+    font-size:16px;
+    margin-bottom:14px;
+  }
+  .site-footer .footer-category-links a{
+    font-size:11px;
+    line-height:1.35;
+    padding:6px 7px;
+  }
+}
