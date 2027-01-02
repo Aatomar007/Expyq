@@ -696,6 +696,7 @@ export default function App() {
                 <Link to="/privacy-policy">Privacy Policy</Link>
                 <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
                 <Link to="/disclaimer">Disclaimer</Link>
+                <Link to="/admin">Admin Login</Link>
               </div>
             </nav>
           </div>
