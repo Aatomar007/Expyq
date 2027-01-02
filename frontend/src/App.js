@@ -664,11 +664,17 @@ export default function App() {
         <footer className="site-footer">
           <div className="site-footer-inner">
             <div className="footer-top">
-              <Link className="footer-logo" to="/">ExPYQ</Link>
+              <Link className="footer-logo" to="/">
+                <span className="footer-logo-mark" aria-hidden="true">✦</span>
+                <span>ExPYQ</span>
+              </Link>
               <p>Previous year question papers and exam preparation resources.</p>
-              <a className="footer-email" href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a>
+              <a className="footer-email" href="mailto:aatomar007@gmail.com">
+                <span aria-hidden="true">✉</span>
+                aatomar007@gmail.com
+              </a>
             </div>
-            <div className="footer-section footer-categories">
+            <section className="footer-section footer-categories" aria-label="Browse exam categories">
               <h2>Browse Exam Categories</h2>
               <div className="footer-category-links">
                 {data.categories.map((category) => {
@@ -681,7 +687,7 @@ export default function App() {
                   );
                 })}
               </div>
-            </div>
+            </section>
             <nav className="footer-section footer-info-links" aria-label="Information and policies">
               <h2>Information</h2>
               <div className="footer-policy-links">
