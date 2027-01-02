@@ -119,6 +119,9 @@ export function DisclaimerPage() {
       <p>We make reasonable efforts to present useful information, but we do not warrant that every page, answer, paper, date, link or description is complete, current or error-free. Please verify important details through official sources.</p>
       <h2>External links and documents</h2>
       <p>Links to external websites and third-party documents are provided for convenience. We do not control and are not responsible for their content, availability or privacy practices.</p>
+      <h2>Sources of question papers</h2>
+      <p>Question papers and related study resources available on ExPYQ are collected, compiled or linked from different places and sources. These may include publicly accessible websites, educational resources and materials shared by users or other contributors. ExPYQ brings such resources together for students' educational reference and practice. We do not claim ownership of third-party question papers or materials; copyright and other rights, where applicable, remain with their respective owners. Source details and availability may vary from paper to paper.</p>
+      <p>If you are the owner or authorised representative of any material and have a concern about its publication, please email us at <a href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a> with the relevant URL and proof or details of your concern. We will review the request.</p>
       <h2>Copyright concerns</h2>
       <p>Names, logos and marks remain the property of their respective owners. If you are a rights holder and have a concern about material appearing on ExPYQ, contact <a href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a> with sufficient details so it can be reviewed.</p>
     </InfoLayout>
