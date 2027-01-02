@@ -1534,3 +1534,15 @@ a.category {
   .footer-info-links{padding-top:28px;padding-bottom:22px}
   .footer-bottom{padding-top:19px}
 }
+
+
+/* Slightly smaller exam-category labels in the footer */
+.site-footer .footer-category-links a{
+  font-size:clamp(12px,1.8vw,17px);
+  line-height:1.45;
+}
+@media(max-width:760px){
+  .site-footer .footer-category-links a{
+    font-size:12px;
+  }
+}
