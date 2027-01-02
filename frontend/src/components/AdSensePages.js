@@ -31,7 +31,8 @@ function InfoLayout({ title, description, children }) {
 export function AboutPage() {
   return (
     <InfoLayout title="About ExPYQ" description="Learn about ExPYQ, an educational resource for finding and downloading previous year question papers for competitive examinations.">
-      <p>ExPYQ is an educational resource created to help students and exam aspirants discover previous year question papers (PYQs) and organise their exam preparation. The website brings exam-wise and category-wise paper resources together so visitors can find relevant material more easily.</p>
+      <p>ExPYQ is an independent educational platform created to help students and exam aspirants find and practise with previous year question papers (PYQs). We organise available papers by examination and category so learners can discover relevant practice material more easily.</p>
+      <p>Question papers available on ExPYQ are gathered from multiple sources, which may include publicly accessible websites, educational resources, archives and materials shared by contributors. We bring these resources together for educational reference and exam practice. The source and availability of individual papers may vary; where source information is available, it should be considered alongside the paper. We do not claim ownership of third-party materials.</p>
       <h2>What you can find on ExPYQ</h2>
       <ul>
         <li>Previous year question papers organised by exam category and examination.</li>
@@ -112,7 +113,9 @@ export function DisclaimerPage() {
   return (
     <InfoLayout title="Disclaimer" description="Important educational, accuracy, affiliation and third-party content disclaimers for ExPYQ.">
       <h2>Educational information only</h2>
-      <p>ExPYQ is an independent educational resource. Content and question papers are provided for general information, study and practice. Nothing on this website is a substitute for an official notification or communication from an examination authority.</p>
+      <p>ExPYQ is an independent educational platform. Question papers and study resources published or linked on this website are collected from multiple sources, which may include publicly accessible websites, educational resources, archives and contributions from others. We organise these materials by examination and category to support students' learning, revision and practice. Sources and availability may differ for individual papers, and we do not claim ownership of third-party materials.</p>
+      <p>All third-party content remains the property of its respective owner and may be subject to copyright or other applicable rights. If you are a rights holder or authorised representative and believe any material should be reviewed or removed, please contact us at <a href="mailto:aatomar007@gmail.com">aatomar007@gmail.com</a> with the relevant page URL and details. We will review genuine requests.</p>
+      <p>Nothing on this website is a substitute for an official notification or communication from an examination authority.</p>
       <h2>No official affiliation</h2>
       <p>Unless expressly stated otherwise, ExPYQ is not affiliated with, endorsed by, or operated by any government department, recruitment board, examination body, university or other organisation mentioned on the website.</p>
       <h2>Accuracy and verification</h2>
