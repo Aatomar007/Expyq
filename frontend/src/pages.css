@@ -1797,3 +1797,31 @@ a.category {
     margin-right:7px;
   }
 }
+
+
+/* Distinct accent treatment for the footer Admin Login link */
+.site-footer .footer-policy-links a.footer-admin-link{
+  color:#55a7ff;
+  font-weight:700;
+  background:rgba(38,119,196,.14);
+  border:1px solid rgba(77,148,237,.55);
+  border-radius:999px;
+  padding:5px 12px;
+  text-decoration:none;
+  transition:background .2s ease,border-color .2s ease,color .2s ease;
+}
+.site-footer .footer-policy-links a.footer-admin-link::before{
+  content:none;
+}
+.site-footer .footer-policy-links a.footer-admin-link:hover{
+  color:#fff;
+  background:rgba(38,119,196,.3);
+  border-color:#65b3ff;
+  text-decoration:none;
+}
+@media(max-width:760px){
+  .site-footer .footer-policy-links a.footer-admin-link{
+    padding:4px 9px;
+    font-size:9px;
+  }
+}
