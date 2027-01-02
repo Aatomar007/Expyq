@@ -1043,11 +1043,13 @@ export function PaperDetailPage({
     )
   );
 
+  // Keep the exam and year near the start so long paper names cannot
+  // truncate the year and create duplicate SERP titles across sessions.
   const paperSeoTitle = seoTitle([
-    title,
-    paper?.year ? `(${paper.year})` : '',
     examName,
-    'PYQ PDF',
+    paper?.year ? String(paper.year) : '',
+    paper?.subject || title,
+    'Question Paper PDF',
     '| ExPYQ'
   ]);
 
